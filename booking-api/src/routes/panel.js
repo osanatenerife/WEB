@@ -23,7 +23,7 @@ const { sendEmail } = require('../lib/email');
 const { sendBookingConfirmationEmail } = require('./webhook');
 const { googleCalendarLink } = require('../lib/calendarLink');
 const { normalizePhone, normalizeEmail } = require('../lib/clientId');
-const { computeLoyaltyBalance, minRedeemAmount } = require('../config/loyalty');
+const { computeLoyaltyBalance } = require('../config/loyalty');
 const { earnLoyalty, reverseLoyaltyForBooking } = require('../lib/loyaltyEarn');
 const { hasOtherActiveBookingsOnSameEvent } = require('../lib/sharedCalendarEvent');
 const { withLock, withLocks } = require('../lib/asyncLock');
@@ -1724,14 +1724,17 @@ router.post('/panel/close', async (req, res) => {
     // Calcular canje de saldo (si se pide): se resta del resto antes de
     // repartirlo en formas de pago, y nunca puede superar ni lo que queda
     // por pagar ni el saldo real disponible de la clienta. Vale tanto en
-    // tratamientos sueltos como en sesiones de un bono, con un mínimo de
-    // MIN_REDEEM_AMOUNT por canje. Solo se CALCULA aquí; el movimiento en
-    // el libro de saldo se escribe más abajo, después de marcar la cita
-    // como cerrada, para que un reintento tras un fallo a mitad de camino
-    // no pueda duplicar el canje (ver nota junto a updateBookingRow).
+    // tratamientos sueltos como en sesiones de un bono. El mínimo de
+    // MIN_REDEEM_AMOUNT (salvo diciembre) solo restringe el canje que hace
+    // la propia clienta por la web — desde el panel, al cerrar la cita, el
+    // equipo puede canjear cualquier importe positivo. Solo se CALCULA
+    // aquí; el movimiento en el libro de saldo se escribe más abajo,
+    // después de marcar la cita como cerrada, para que un reintento tras un
+    // fallo a mitad de camino no pueda duplicar el canje (ver nota junto a
+    // updateBookingRow).
     let redeemed = 0;
     let phoneN = '';
-    if (!alreadyClosed && redeemAmount && Number(redeemAmount) >= minRedeemAmount()) {
+    if (!alreadyClosed && redeemAmount && Number(redeemAmount) > 0) {
       phoneN = normalizePhone(booking.phone);
       const movements = await getLoyaltyMovementsForPhone(phoneN);
       const balance = computeLoyaltyBalance(movements);
@@ -1942,15 +1945,14 @@ router.post('/panel/product-sale-edit', async (req, res) => {
 });
 
 // ── Canjear saldo de fidelización (aplicado como descuento en el centro) ──
+// El mínimo de 10€ (salvo diciembre) es una restricción solo para el canje
+// que hace la propia clienta por la web — aquí, desde el panel, el equipo
+// puede canjear el importe que haga falta, sin mínimo.
 router.post('/panel/redeem', async (req, res) => {
   const { phone, amount, bookingId } = req.body || {};
   const redeemAmount = round2(Number(amount));
   if (!phone || !redeemAmount || redeemAmount <= 0) {
     return res.status(400).json({ error: 'Indica el teléfono de la clienta y el importe a canjear.' });
-  }
-  const minRedeem = minRedeemAmount();
-  if (redeemAmount < minRedeem) {
-    return res.status(400).json({ error: `El canje mínimo es de ${minRedeem} €.` });
   }
   try {
     const phoneN = normalizePhone(phone);

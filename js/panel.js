@@ -3404,7 +3404,7 @@
           </div>
           ${balance > 0 ? `
           <div class="panel-field-row">
-            <div class="panel-field"><label>Descontar saldo de fidelización (€) — disponible ${balance.toFixed(2)} € (mínimo 10 €)</label><input type="number" step="0.01" class="pf-redeem" min="10" max="${balance}"></div>
+            <div class="panel-field"><label>Descontar saldo de fidelización (€) — disponible ${balance.toFixed(2)} €</label><input type="number" step="0.01" class="pf-redeem" min="0.01" max="${balance}"></div>
           </div>` : ''}
           ${linkedBono && Number(linkedBono.remainingAmount) > 0 ? `
           <div class="panel-field-row">
