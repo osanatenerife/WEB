@@ -95,10 +95,15 @@ router.post('/checkout', async (req, res) => {
   if (!service) return res.status(404).json({ error: 'Servicio no encontrado' });
   if (!employee) return res.status(404).json({ error: 'Empleada no encontrada' });
   // Algunas promociones se suben con antelación pero no se activan hasta
-  // una fecha concreta (ver isActiveNow en routes/services.js) — no
-  // aparecen en el listado, y tampoco se pueden reservar a mano antes de hora.
-  if (service.activeFrom && new Date(localToISO(service.activeFrom, '00:00', hours.timezone)) > new Date()) {
+  // una fecha concreta, o se desactivan al terminar la campaña sin
+  // borrarlas (ver isActiveNow en routes/services.js) — no aparecen en el
+  // listado, y tampoco se pueden reservar a mano fuera de esas fechas.
+  const activeNow = new Date();
+  if (service.activeFrom && new Date(localToISO(service.activeFrom, '00:00', hours.timezone)) > activeNow) {
     return res.status(404).json({ error: 'Esta promoción todavía no está activa.' });
+  }
+  if (service.activeUntil && new Date(localToISO(service.activeUntil, '00:00', hours.timezone)) <= activeNow) {
+    return res.status(404).json({ error: 'Esta promoción ya no está disponible.' });
   }
 
   const selectedExtras = resolveExtras(parseExtraIds(extraIds));

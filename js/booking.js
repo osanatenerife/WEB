@@ -9,14 +9,9 @@
     chooseToStart: { es: 'Elige un tratamiento para empezar.', en: 'Choose a treatment to get started.', it: 'Scegli un trattamento per iniziare.' },
     free: { es: 'Gratis', en: 'Free', it: 'Gratis' },
     from: { es: 'Desde', en: 'From', it: 'Da' },
-    // promoCategory es la clave con la que se agrupan y comparan los
-    // servicios (debe coincidir con category/categoryEn/categoryIt en
-    // booking-api/src/config/services.js) — NO es lo que ve la clienta.
-    // Lo que se ve en la pestaña es promoDisplayLabel, que sí es "BLACK
-    // FRIDAY" mientras dura la campaña (después se vuelve a "Promociones",
-    // igualándolo a promoCategory, ver renderCatPills).
+    // Debe coincidir con category/categoryEn/categoryIt en
+    // booking-api/src/config/services.js.
     promoCategory: { es: 'Promociones', en: 'Promotions', it: 'Promozioni' },
-    promoDisplayLabel: { es: 'BLACK FRIDAY', en: 'BLACK FRIDAY', it: 'BLACK FRIDAY' },
     promoGroupFacial: { es: 'Facial', en: 'Facial', it: 'Viso' },
     promoGroupCorporal: { es: 'Corporal', en: 'Body', it: 'Corpo' },
     promoGroupLaser: { es: 'Láser', en: 'Laser', it: 'Laser' },
@@ -649,14 +644,17 @@
         servicesByCategory[s.category] = servicesByCategory[s.category] || [];
         servicesByCategory[s.category].push(s);
       });
-      // "Promociones" (mostrada como "BLACK FRIDAY", ver STR.promoDisplayLabel)
-      // se muestra siempre la primera —y por tanto ya abierta de entrada, ver
-      // "activeCategory = categories[0]" más abajo— aunque en ese momento no
-      // haya ninguna promoción activa (ver renderServiceGrid), para que sea
-      // lo primero que vea la clienta y así siempre está en el mismo sitio.
+      // La pestaña de Promociones solo aparece cuando hay alguna activa de
+      // verdad (el backend ya filtra por activeFrom/activeUntil en
+      // routes/services.js) — si no hay ninguna, no se añade la categoría y
+      // no sale el botón. Cuando sí hay, se enseña la primera y ya abierta
+      // de entrada, para que sea lo primero que vea la clienta.
       const promoLabel = t('promoCategory');
-      if (!servicesByCategory[promoLabel]) servicesByCategory[promoLabel] = [];
-      const categories = [promoLabel, ...Object.keys(servicesByCategory).filter((c) => c !== promoLabel)];
+      const categories = Object.keys(servicesByCategory);
+      if (categories.includes(promoLabel)) {
+        categories.splice(categories.indexOf(promoLabel), 1);
+        categories.unshift(promoLabel);
+      }
       activeCategory = categories[0];
       renderCatPills(categories);
       renderServiceGrid();
@@ -671,7 +669,7 @@
       const pill = document.createElement('button');
       pill.type = 'button';
       pill.className = 'booking-pill' + (cat === activeCategory ? ' active' : '');
-      pill.textContent = cat === t('promoCategory') ? t('promoDisplayLabel') : cat;
+      pill.textContent = cat;
       pill.addEventListener('click', () => {
         activeCategory = cat;
         els.catPills.querySelectorAll('.booking-pill').forEach((p) => p.classList.remove('active'));

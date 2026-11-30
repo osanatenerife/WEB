@@ -13,11 +13,17 @@ const router = express.Router();
 // Algunas promociones se suben con antelación pero no deben aparecer (ni
 // ser reservables) hasta una fecha concreta — activeFrom es la fecha
 // "YYYY-MM-DD" (medianoche, hora de Canarias) a partir de la cual se
-// muestran. Se usa tanto aquí (para que no aparezcan en el listado) como
-// en /checkout (para que tampoco se puedan reservar a mano antes de hora).
+// muestran. activeUntil es la fecha (medianoche) a partir de la cual dejan
+// de mostrarse/reservarse — para desactivar una promo ya terminada (p.ej.
+// Black Friday) sin borrar el servicio, que puede seguir haciendo falta
+// para sesiones de bonos ya comprados. Se usa tanto aquí (para que no
+// aparezcan en el listado) como en /checkout y /bono-checkout (para que
+// tampoco se puedan reservar a mano fuera de esas fechas).
 function isActiveNow(service) {
-  if (!service.activeFrom) return true;
-  return new Date(localToISO(service.activeFrom, '00:00', hours.timezone)) <= new Date();
+  const now = new Date();
+  if (service.activeFrom && new Date(localToISO(service.activeFrom, '00:00', hours.timezone)) > now) return false;
+  if (service.activeUntil && new Date(localToISO(service.activeUntil, '00:00', hours.timezone)) <= now) return false;
+  return true;
 }
 
 // Lista pública de servicios agrupados por categoría

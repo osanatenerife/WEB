@@ -53,7 +53,10 @@ function normalizeCartItems(body) {
 }
 
 function isActiveNow(service) {
-  return !service.activeFrom || new Date(localToISO(service.activeFrom, '00:00', hours.timezone)) <= new Date();
+  const now = new Date();
+  if (service.activeFrom && new Date(localToISO(service.activeFrom, '00:00', hours.timezone)) > now) return false;
+  if (service.activeUntil && new Date(localToISO(service.activeUntil, '00:00', hours.timezone)) <= now) return false;
+  return true;
 }
 
 router.post('/bono-checkout', async (req, res) => {
