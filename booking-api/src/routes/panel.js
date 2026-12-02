@@ -932,6 +932,11 @@ router.post('/panel/import-legacy-booking', async (req, res) => {
     // de hoy. Si no se manda, se sigue calculando como antes (hoy, salvo
     // que la cita ya sea pasada).
     paymentDate,
+    // depositAmount2/depositPaidHow2: para cuando lo pagado hoy se cobró
+    // dividido en dos formas de pago (p.ej. mitad tarjeta, mitad efectivo)
+    // — depositAmount2 es la 2ª parte; la 1ª es amountPaid menos
+    // depositAmount2. Mismo campo que ya usa /panel/edit-booking.
+    depositAmount2, depositPaidHow2,
     // items: cada tratamiento de la visita — { serviceId, isBono,
     // totalSessions, sessionNumber, bonoTotalPrice, bonoAmountPaid }.
     // CUALQUIERA de ellos puede ser un bono (no solo el primero) — una
@@ -959,7 +964,7 @@ router.post('/panel/import-legacy-booking', async (req, res) => {
       return res.status(400).json({ error: 'Indica el número de sesión y el total de sesiones de cada bono.' });
     }
   }
-  const numericChecks = [['El precio', price], ['El importe pagado', amountPaid]];
+  const numericChecks = [['El precio', price], ['El importe pagado', amountPaid], ['El importe de la 2ª forma de pago', depositAmount2]];
   items.forEach((item, i) => {
     numericChecks.push([`El precio del bono ${i + 1}`, item.bonoTotalPrice], [`El importe pagado del bono ${i + 1}`, item.bonoAmountPaid]);
   });
@@ -1037,6 +1042,15 @@ router.post('/panel/import-legacy-booking', async (req, res) => {
     const looseDefaultPrice = looseItems.reduce((sum, r) => sum + r.service.price, 0);
     const bookingPrice = price !== undefined && price !== '' ? Number(price) : (looseItems.length ? looseDefaultPrice : '');
     const bookingAmountPaid = amountPaid !== undefined && amountPaid !== '' ? Number(amountPaid) : 0;
+    // 2ª forma de pago (opcional): nunca puede superar lo realmente pagado.
+    const bookingAmount2 = depositAmount2 !== undefined && depositAmount2 !== ''
+      ? Math.max(0, Math.min(bookingAmountPaid, round2(Number(depositAmount2))))
+      : 0;
+    // Igual que en /panel/close: si cualquiera de las dos formas de pago es
+    // efectivo, todo el cobro gana el +2% de fidelización de efectivo — no
+    // se reparte la tasa proporcionalmente entre las dos partes.
+    const effectivePaidHow = (paidHow === 'efectivo' || (bookingAmount2 > 0 && depositPaidHow2 === 'efectivo'))
+      ? 'efectivo' : (paidHow || 'tarjeta');
 
     // Si lo cobrado ahora mismo (la parte suelta, sin contar los bonos) ya
     // cubre el precio entero, no queda nada por cobrar más adelante — se da
@@ -1150,6 +1164,7 @@ router.post('/panel/import-legacy-booking', async (req, res) => {
         notes: isFirst ? (notes || 'Alta manual de cita ya existente.') : '',
         depositPaidHow: carriesPrice ? (paidHow || '') : (r.isBono && paidOnlineForLoyalty > 0 ? (paidHow || '') : ''),
         ...((carriesPrice || (r.isBono && paidOnlineForLoyalty > 0)) && depositPaidDate ? { depositPaidDate } : {}),
+        ...((carriesPrice || (r.isBono && paidOnlineForLoyalty > 0)) && bookingAmount2 > 0 ? { depositAmount2: bookingAmount2, depositPaidHow2: depositPaidHow2 || '' } : {}),
         ...(carriesPrice && extrasFullyPaidNow && paidHow ? { finalAmount: bookingAmountPaid, remainderPaidHow: paidHow } : {}),
       });
       bookingIds.push(bookingId);
@@ -1161,7 +1176,7 @@ router.post('/panel/import-legacy-booking', async (req, res) => {
         await earnLoyalty({
           booking: { serviceId: r.serviceId, phone, email, name, bookingId },
           portionAmount: paidOnlineForLoyalty,
-          paidHow,
+          paidHow: effectivePaidHow,
         });
       }
     }
@@ -1175,7 +1190,7 @@ router.post('/panel/import-legacy-booking', async (req, res) => {
       await earnLoyalty({
         booking: { serviceId: priceServiceId, phone, email, name, bookingId: priceBookingId },
         portionAmount: bookingAmountPaid,
-        paidHow,
+        paidHow: effectivePaidHow,
       });
     }
 

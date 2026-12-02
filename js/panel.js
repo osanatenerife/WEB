@@ -1756,6 +1756,17 @@
             <div class="panel-field"><label>Fecha del pago</label><input type="date" class="vb-payment-date" value="${new Date().toISOString().slice(0, 10)}"></div>
           </div>
           <p class="panel-status" style="margin:-6px 0 10px;font-size:11.5px;">Pon la fecha en la que se cobró de verdad — normalmente hoy, pero cámbiala si estás registrando con retraso un pago que se hizo otro día.</p>
+          <label class="panel-split-toggle"><input type="checkbox" class="vb-split"> Esto se pagó dividido en dos formas de pago</label>
+          <div class="panel-field-row vb-split-row" style="display:none;">
+            <div class="panel-field"><label>Importe con la 2ª forma de pago (€)</label><input type="number" step="0.01" class="vb-paid2"></div>
+            <div class="panel-field"><label>2ª forma de pago</label>
+              <select class="vb-paidhow2">
+                <option value="efectivo">Efectivo</option>
+                <option value="tarjeta">Tarjeta</option>
+                <option value="bizum">Bizum</option>
+              </select>
+            </div>
+          </div>
           ` : ''}
           <button type="button" class="panel-btn panel-btn-primary vb-confirm">Confirmar visita</button>` : ''}
           <p class="panel-error vb-error" style="display:none;"></p>
@@ -1766,6 +1777,13 @@
     }
 
     function wire() {
+      const vbSplitToggle = slot.querySelector('.vb-split');
+      const vbSplitRow = slot.querySelector('.vb-split-row');
+      if (vbSplitToggle) {
+        vbSplitToggle.addEventListener('change', () => {
+          vbSplitRow.style.display = vbSplitToggle.checked ? 'grid' : 'none';
+        });
+      }
       const ncNameInput = slot.querySelector('.vb-nc-name');
       if (ncNameInput) ncNameInput.addEventListener('input', () => { vbState.ncName = ncNameInput.value; });
       const ncPhoneInput = slot.querySelector('.vb-nc-phone');
@@ -2046,6 +2064,9 @@
               const paidInput = slot.querySelector('.vb-paid');
               const paidHowSelect = slot.querySelector('.vb-paidhow');
               const paymentDateInput = slot.querySelector('.vb-payment-date');
+              const vbSplitToggle = slot.querySelector('.vb-split');
+              const vbPaid2Input = slot.querySelector('.vb-paid2');
+              const vbPaidHow2Select = slot.querySelector('.vb-paidhow2');
               // Cualquiera de los tratamientos añadidos puede ser un bono
               // (puede haber varios a la vez) — cada uno lleva su propio
               // precio/pagado; el precio/pagado del formulario compartido
@@ -2071,6 +2092,8 @@
                   amountPaid: paidInput ? paidInput.value : 0,
                   paidHow: paidHowSelect.value,
                   paymentDate: paymentDateInput ? paymentDateInput.value : '',
+                  depositAmount2: vbSplitToggle && vbSplitToggle.checked ? vbPaid2Input.value : '',
+                  depositPaidHow2: vbSplitToggle && vbSplitToggle.checked ? vbPaidHow2Select.value : '',
                   notes: notesVal, accountingOnly: isPast,
                   extraMinutes: isPast ? undefined : extraMinutesForSend(),
                 }),
