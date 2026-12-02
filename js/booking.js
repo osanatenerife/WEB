@@ -1324,34 +1324,31 @@
         // Fallo al comprobar — no bloquea la reserva, se trata como
         // clienta existente (elección manual de profesional, como antes).
       }
-      const proceed = () => {
-        if (isNew) {
-          loadEmployeesAutoAssignLaserDual(LASER_AUTO_ASSIGN_EMPLOYEE_ID, LASER_AUTO_ASSIGN_FALLBACK_ID);
-        } else {
-          state.laserFallbackEmployee = null;
-          loadEmployees();
-        }
-      };
       // Saludo personalizado: solo si además dio su email y coincide con
       // una reserva suya real (mismo criterio de seguridad que el saldo
       // de fidelidad en el paso de pago — nunca se identifica a nadie solo
       // por el teléfono). Si no coincide, o no dio email, sigue igual que
-      // antes, sin saludo.
+      // antes, sin saludo. Se pone ENCIMA de la elección de profesional, en
+      // el mismo panel — no una pantalla aparte.
+      let greetingHtml = '';
       if (!isNew && email) {
         try {
           const balRes = await fetch(`${BOOKING_API_BASE}/loyalty-balance?phone=${encodeURIComponent(phone)}&email=${encodeURIComponent(email)}`);
           const balData = await balRes.json();
           if (balData.eligible && balData.name) {
-            els.employees.innerHTML = `<div class="booking-laser-greeting"><p>${t('laserGreeting')(balData.name, Number(balData.balance) || 0)}</p></div>`;
-            setTimeout(proceed, 1600);
-            btn.disabled = false;
-            return;
+            greetingHtml = `<p class="booking-laser-greeting">${t('laserGreeting')(balData.name, Number(balData.balance) || 0)}</p>`;
           }
         } catch (e) {
           // Sigue sin saludo, directo al paso de profesional.
         }
       }
-      proceed();
+      if (isNew) {
+        await loadEmployeesAutoAssignLaserDual(LASER_AUTO_ASSIGN_EMPLOYEE_ID, LASER_AUTO_ASSIGN_FALLBACK_ID);
+      } else {
+        state.laserFallbackEmployee = null;
+        await loadEmployees();
+      }
+      if (greetingHtml) els.employees.insertAdjacentHTML('afterbegin', greetingHtml);
       btn.disabled = false;
     };
     btn.addEventListener('click', submit);

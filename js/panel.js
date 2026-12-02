@@ -2932,11 +2932,27 @@
               </select>
             </div>
           </div>
+          <label class="panel-split-toggle"><input type="checkbox" class="pag-close-split"> El resto se pagó dividido en dos formas de pago</label>
+          <div class="panel-field-row pag-close-split-row" style="display:none;">
+            <div class="panel-field"><label>Importe con la 2ª forma de pago (€)</label><input type="number" step="0.01" class="pag-close-amount2"></div>
+            <div class="panel-field"><label>2ª forma de pago</label>
+              <select class="pag-close-paidhow2">
+                <option value="efectivo">Efectivo</option>
+                <option value="tarjeta">Tarjeta</option>
+                <option value="bizum">Bizum</option>
+              </select>
+            </div>
+          </div>
           <button type="button" class="panel-btn panel-btn-primary pag-confirm-close">Cerrar y cobrar</button>
           <p class="panel-error" style="display:none;"></p>
         </div>
       `;
       const errorEl = slot.querySelector('.panel-error');
+      const pagSplitToggle = slot.querySelector('.pag-close-split');
+      const pagSplitRow = slot.querySelector('.pag-close-split-row');
+      pagSplitToggle.addEventListener('change', () => {
+        pagSplitRow.style.display = pagSplitToggle.checked ? 'grid' : 'none';
+      });
       slot.querySelector('.pag-confirm-close').addEventListener('click', async (ev) => {
         errorEl.style.display = 'none';
         const freshItems = checkedItems();
@@ -2946,8 +2962,10 @@
         ev.target.disabled = true;
         try {
           const paidHow = slot.querySelector('.pag-close-paidhow').value;
+          const remainderAmount2 = pagSplitToggle.checked ? slot.querySelector('.pag-close-amount2').value : 0;
+          const paidHow2 = pagSplitToggle.checked ? slot.querySelector('.pag-close-paidhow2').value : '';
           const [primary, ...rest] = freshItems;
-          await panelFetch('/panel/close', { method: 'POST', body: JSON.stringify({ bookingId: primary.bookingId, finalAmount: totalInput.value, paidHow }) });
+          await panelFetch('/panel/close', { method: 'POST', body: JSON.stringify({ bookingId: primary.bookingId, finalAmount: totalInput.value, paidHow, remainderAmount2, paidHow2 }) });
           for (const x of rest) {
             await panelFetch('/panel/close', { method: 'POST', body: JSON.stringify({ bookingId: x.bookingId, finalAmount: 0, paidHow }) });
           }
