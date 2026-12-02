@@ -172,11 +172,15 @@ router.get('/loyalty-balance', async (req, res) => {
   }
   try {
     const all = await getAllBookings();
-    const hasOwnedBooking = all.some((b) => isOwner(b, phone, email));
-    if (!hasOwnedBooking) return res.json({ eligible: false, balance: 0 });
+    const ownedBooking = all.find((b) => isOwner(b, phone, email));
+    if (!ownedBooking) return res.json({ eligible: false, balance: 0 });
     const movements = await getLoyaltyMovementsForPhone(normalizePhone(phone));
     const balance = computeLoyaltyBalance(movements);
-    res.json({ eligible: true, balance });
+    // El nombre viene de una reserva ya suya (mismo criterio de seguridad
+    // que arriba — phone+email tienen que coincidir con una reserva real),
+    // para el saludo personalizado al identificarse (ver showLaserPhoneGate
+    // en booking.js).
+    res.json({ eligible: true, balance, name: ownedBooking.name || '' });
   } catch (err) {
     console.error(err);
     res.json({ eligible: false, balance: 0 });

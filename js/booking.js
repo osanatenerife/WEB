@@ -26,8 +26,14 @@
     noEmployees: { es: 'No hay profesionales disponibles para este tratamiento. Escríbenos por WhatsApp.', en: 'No professionals available for this treatment. Message us on WhatsApp.', it: 'Nessuna professionista disponibile per questo trattamento. Scrivici su WhatsApp.' },
     laserPhonePrompt: { es: 'Antes de elegir hora, dinos tu teléfono — así sabemos si ya eres clienta.', en: 'Before picking a time, tell us your phone number — this way we know if you\'re already a client.', it: 'Prima di scegliere l\'orario, dicci il tuo numero di telefono — così sappiamo se sei già nostra cliente.' },
     laserPhonePlaceholder: { es: 'Tu teléfono', en: 'Your phone number', it: 'Il tuo telefono' },
+    laserEmailPlaceholder: { es: 'Tu email (opcional, para saludarte)', en: 'Your email (optional, so we can greet you)', it: 'La tua email (facoltativa, per salutarti)' },
     laserPhoneContinue: { es: 'Continuar', en: 'Continue', it: 'Continua' },
     laserPhoneRequired: { es: 'Escribe tu teléfono para continuar.', en: 'Enter your phone number to continue.', it: 'Inserisci il tuo numero di telefono per continuare.' },
+    laserGreeting: {
+      es: (name, balance) => `¡Hola ${name}! Qué alegría que reserves en Osana.${balance > 0 ? ` Tienes ${balance.toFixed(2)} € acumulados.` : ''}`,
+      en: (name, balance) => `Hi ${name}! So happy you're booking with Osana.${balance > 0 ? ` You have €${balance.toFixed(2)} saved up.` : ''}`,
+      it: (name, balance) => `Ciao ${name}! Che gioia che prenoti da Osana.${balance > 0 ? ` Hai ${balance.toFixed(2)} € accumulati.` : ''}`,
+    },
     laserPhoneError: { es: 'No se pudo comprobar el teléfono — elige profesional como siempre.', en: 'Could not check the phone number — choose a professional as usual.', it: 'Non è stato possibile verificare il numero — scegli una professionista come al solito.' },
     searchingSlots: { es: 'Buscando huecos libres…', en: 'Looking for available times…', it: 'Ricerca degli orari disponibili…' },
     noSlots: { es: 'No quedan huecos libres ese día. Prueba con otra fecha.', en: 'No available times left that day. Try another date.', it: 'Non ci sono più orari disponibili quel giorno. Prova un\'altra data.' },
@@ -132,6 +138,7 @@
     discountValidatedIds: [], // ids de tratamientos con los que se validó (modo suelto) — si la selección cambia, el descuento deja de aplicar
     discountValidatedBonoSig: '', // firma de los bonos con los que se validó (modo bono) — mismo criterio que discountValidatedIds
     phone: '', // se rellena antes de tiempo solo si hace falta comprobar si es clienta nueva (ver hasLaserSelected)
+    email: '', // igual que phone, pero opcional — solo para el saludo personalizado (ver showLaserPhoneGate)
     loyaltyChecked: '', // "telefono|email" con el que ya se comprobó el saldo, para no repetir la llamada
     loyaltyEligible: false,
     loyaltyBalance: 0,
@@ -1284,17 +1291,21 @@
       <div class="booking-laser-phone-gate">
         <p>${t('laserPhonePrompt')}</p>
         <input type="tel" class="booking-laser-phone-input" placeholder="${t('laserPhonePlaceholder')}">
+        <input type="email" class="booking-laser-email-input" placeholder="${t('laserEmailPlaceholder')}">
         <button type="button" class="btn-primary booking-laser-phone-continue">${t('laserPhoneContinue')}</button>
         <p class="booking-error booking-laser-phone-error" style="display:none;"></p>
       </div>
     `;
     const input = els.employees.querySelector('.booking-laser-phone-input');
+    const emailInput = els.employees.querySelector('.booking-laser-email-input');
     const savedForGate = loadSavedClient();
     if (savedForGate && savedForGate.phone) input.value = savedForGate.phone;
+    if (savedForGate && savedForGate.email) emailInput.value = savedForGate.email;
     const btn = els.employees.querySelector('.booking-laser-phone-continue');
     const errorEl = els.employees.querySelector('.booking-laser-phone-error');
     const submit = async () => {
       const phone = input.value.trim();
+      const email = emailInput.value.trim();
       errorEl.style.display = 'none';
       if (!phone) {
         errorEl.textContent = t('laserPhoneRequired');
@@ -1302,24 +1313,50 @@
         return;
       }
       state.phone = phone;
+      if (email) state.email = email;
       btn.disabled = true;
+      let isNew = false;
       try {
         const res = await fetch(`${BOOKING_API_BASE}/client-status?phone=${encodeURIComponent(phone)}`);
         const data = await res.json();
-        if (data.isNew) {
-          await loadEmployeesAutoAssignLaserDual(LASER_AUTO_ASSIGN_EMPLOYEE_ID, LASER_AUTO_ASSIGN_FALLBACK_ID);
+        isNew = !!data.isNew;
+      } catch (e) {
+        // Fallo al comprobar — no bloquea la reserva, se trata como
+        // clienta existente (elección manual de profesional, como antes).
+      }
+      const proceed = () => {
+        if (isNew) {
+          loadEmployeesAutoAssignLaserDual(LASER_AUTO_ASSIGN_EMPLOYEE_ID, LASER_AUTO_ASSIGN_FALLBACK_ID);
         } else {
           state.laserFallbackEmployee = null;
-          await loadEmployees();
+          loadEmployees();
         }
-      } catch (e) {
-        // Fallo al comprobar — no bloquea la reserva, deja elegir como siempre.
-        await loadEmployees();
+      };
+      // Saludo personalizado: solo si además dio su email y coincide con
+      // una reserva suya real (mismo criterio de seguridad que el saldo
+      // de fidelidad en el paso de pago — nunca se identifica a nadie solo
+      // por el teléfono). Si no coincide, o no dio email, sigue igual que
+      // antes, sin saludo.
+      if (!isNew && email) {
+        try {
+          const balRes = await fetch(`${BOOKING_API_BASE}/loyalty-balance?phone=${encodeURIComponent(phone)}&email=${encodeURIComponent(email)}`);
+          const balData = await balRes.json();
+          if (balData.eligible && balData.name) {
+            els.employees.innerHTML = `<div class="booking-laser-greeting"><p>${t('laserGreeting')(balData.name, Number(balData.balance) || 0)}</p></div>`;
+            setTimeout(proceed, 1600);
+            btn.disabled = false;
+            return;
+          }
+        } catch (e) {
+          // Sigue sin saludo, directo al paso de profesional.
+        }
       }
+      proceed();
       btn.disabled = false;
     };
     btn.addEventListener('click', submit);
     input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') submit(); });
+    emailInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') submit(); });
   }
 
   // ── PASO 3: calendario y hora ──
@@ -1492,11 +1529,16 @@
           renderSummary();
           renderPayOptions();
           goToStep(4);
-          // Si ya se pidió el teléfono antes (ver showLaserPhoneGate), se
-          // rellena solo para no hacérselo escribir dos veces.
+          // Si ya se pidió el teléfono (y el email) antes (ver
+          // showLaserPhoneGate), se rellenan solos para no hacérselo
+          // escribir dos veces.
           if (state.phone) {
             const phoneInput = document.getElementById('booking-phone');
             if (phoneInput && !phoneInput.value) phoneInput.value = state.phone;
+          }
+          if (state.email) {
+            const emailInput = document.getElementById('booking-email');
+            if (emailInput && !emailInput.value) emailInput.value = state.email;
           }
         });
         els.slots.appendChild(slot);
