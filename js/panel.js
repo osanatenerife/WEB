@@ -563,7 +563,11 @@
   let importServicesCache = null;
   async function loadImportServicesOnce() {
     if (importServicesCache) return importServicesCache;
-    const res = await fetch(`${BOOKING_API_BASE}/services?lang=es`);
+    // includeInactive=true: el panel necesita seguir viendo tratamientos de
+    // promos ya terminadas (p.ej. Black Friday) para resolver sesiones de
+    // bonos ya vendidos que aún quedan por agendar — si no, "Nueva visita"
+    // no encuentra el servicio y falla al buscar huecos.
+    const res = await fetch(`${BOOKING_API_BASE}/services?lang=es&includeInactive=true`);
     const data = await res.json();
     importServicesCache = data.services || [];
     return importServicesCache;

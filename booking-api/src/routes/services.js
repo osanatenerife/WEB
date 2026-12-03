@@ -28,9 +28,13 @@ function isActiveNow(service) {
 
 // Lista pública de servicios agrupados por categoría
 // ?lang=en / ?lang=it devuelve nombre y categoría en ese idioma (con fallback al español si faltara)
+// ?includeInactive=true se salta el filtro de activeFrom/activeUntil — la
+// usa el panel para poder seguir resolviendo bonos/sesiones ya vendidos de
+// una promoción que ya terminó (si no, "Pendiente de pago"/"Nueva visita"
+// no encuentra el tratamiento y falla al calcular huecos para esa sesión).
 router.get('/services', (req, res) => {
-  const { lang } = req.query;
-  let list = services.filter(isActiveNow);
+  const { lang, includeInactive } = req.query;
+  let list = includeInactive === 'true' ? services : services.filter(isActiveNow);
   if (lang === 'en') {
     list = list.map((s) => ({ ...s, name: s.nameEn || s.name, category: s.categoryEn || s.category, description: s.descriptionEn || s.description }));
   } else if (lang === 'it') {
