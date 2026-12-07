@@ -1,6 +1,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const services = require('../config/services');
+const { resolveBonoTier } = require('../lib/bonoTiers');
 const { createCheckoutSession } = require('../lib/stripeClient');
 const { resolveOrigin } = require('../lib/origin');
 
@@ -9,7 +10,7 @@ const router = express.Router();
 const MIN_GIFT_AMOUNT = 20;
 
 router.post('/gift-checkout', async (req, res) => {
-  const { giftType, serviceId, amount, fromName, toName, message, buyerEmail, buyerPhone, lang } = req.body || {};
+  const { giftType, serviceId, sessions, amount, fromName, toName, message, buyerEmail, buyerPhone, lang } = req.body || {};
   const pagePath = lang === 'en' ? '/en/bono-regalo.html' : lang === 'it' ? '/it/bono-regalo.html' : '/bono-regalo.html';
 
   if (!fromName || !toName || !buyerEmail) {
@@ -20,6 +21,7 @@ router.post('/gift-checkout', async (req, res) => {
   let itemName;
   let itemNameEn;
   let itemNameIt;
+  let bonoSessions = 0;
   if (giftType === 'service') {
     const service = services.find((s) => s.id === serviceId);
     if (!service) return res.status(404).json({ error: 'Tratamiento no encontrado.' });
@@ -27,6 +29,20 @@ router.post('/gift-checkout', async (req, res) => {
     itemName = service.name;
     itemNameEn = service.nameEn || service.name;
     itemNameIt = service.nameIt || service.name;
+  } else if (giftType === 'bono') {
+    // Regalo de varias sesiones del mismo tratamiento (p.ej. "Mentón · 3
+    // sesiones") — mismo precio que si se comprasen normal como bono,
+    // nunca el que mande el navegador.
+    const service = services.find((s) => s.id === serviceId);
+    if (!service) return res.status(404).json({ error: 'Tratamiento no encontrado.' });
+    const tier = resolveBonoTier(serviceId, sessions);
+    if (!tier) return res.status(400).json({ error: 'No se puede regalar ese tratamiento con ese número de sesiones.' });
+    price = tier.price;
+    bonoSessions = tier.sessions;
+    const sessionsWord = (n, l) => (l === 'en' ? `${n} sessions` : l === 'it' ? `${n} sedute` : `${n} sesiones`);
+    itemName = `${service.name} · ${sessionsWord(bonoSessions, 'es')}`;
+    itemNameEn = `${service.nameEn || service.name} · ${sessionsWord(bonoSessions, 'en')}`;
+    itemNameIt = `${service.nameIt || service.name} · ${sessionsWord(bonoSessions, 'it')}`;
   } else if (giftType === 'amount') {
     price = Number(amount);
     if (!price || price < MIN_GIFT_AMOUNT) {
@@ -56,7 +72,8 @@ router.post('/gift-checkout', async (req, res) => {
         type: 'gift',
         giftId,
         giftType,
-        serviceId: giftType === 'service' ? serviceId : '',
+        serviceId: (giftType === 'service' || giftType === 'bono') ? serviceId : '',
+        sessions: bonoSessions ? String(bonoSessions) : '',
         amount: String(price),
         fromName,
         toName,

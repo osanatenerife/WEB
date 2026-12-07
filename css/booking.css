@@ -235,6 +235,12 @@
 .booking-gift-link { margin: 14px 0 0; font-size: 12.5px; }
 .booking-gift-link a { color: var(--brown); text-decoration: underline; }
 
+.gift-locked-bono { padding: 14px 16px; background: #fdfaf5; border: 1px solid var(--line); margin-bottom: 24px; }
+.gift-unlock-bono {
+  background: none; border: none; padding: 0; color: var(--brown); text-decoration: underline;
+  font-size: 12px; font-family: 'Raleway', sans-serif; cursor: pointer;
+}
+
 .booking-loyalty-box {
   margin-top: 20px; padding: 14px 16px; background: #fdfaf5; border: 1px solid var(--line);
 }

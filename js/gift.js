@@ -18,8 +18,11 @@
     confirmedText: { es: 'Te hemos enviado el bono regalo por email. Revisa también la carpeta de spam por si acaso.', en: "We've sent the gift voucher to your email. Check your spam folder too, just in case.", it: 'Ti abbiamo inviato il buono regalo via email. Controlla anche la cartella spam per sicurezza.' },
     backHome: { es: 'Volver al inicio', en: 'Back to home', it: 'Torna alla home' },
     cancelledPayment: { es: 'Has cancelado el pago. Puedes intentarlo de nuevo cuando quieras.', en: 'You cancelled the payment. You can try again whenever you like.', it: 'Hai annullato il pagamento. Puoi riprovare quando vuoi.' },
+    bonoLockedLabel: { es: 'Vas a regalar:', en: "You're gifting:", it: 'Stai regalando:' },
+    bonoLockedChange: { es: 'Elegir otra cosa', en: 'Choose something else', it: 'Scegli altro' },
   };
   function t(key) { return (STR[key] && STR[key][LANG]) || (STR[key] && STR[key].es) || key; }
+  function sessionsWord(n) { return LANG === 'en' ? `${n} sessions` : LANG === 'it' ? `${n} sedute` : `${n} sesiones`; }
 
   const els = {
     shell: document.querySelector('.booking-shell'),
@@ -41,6 +44,22 @@
 
   let giftType = 'service';
 
+  // Si se llega aquí desde reserva.html con un tratamiento (y, si se había
+  // elegido bono, su nº de sesiones) ya seleccionado — ver "booking-gift-link"
+  // en booking.js — se bloquea esa elección en vez de hacer que la clienta
+  // la repita desde cero: antes se perdía el bono elegido y solo quedaba el
+  // tratamiento suelto a precio de 1 sesión, lo que confundía a quien
+  // regalaba un bono de varias sesiones.
+  const presetParams = new URLSearchParams(window.location.search);
+  const presetServiceId = presetParams.get('service') || '';
+  const presetSessions = Math.max(1, parseInt(presetParams.get('sessions'), 10) || 1);
+  let lockedBono = null; // { serviceId, sessions, price, label }
+
+  const lockedBanner = document.createElement('div');
+  lockedBanner.className = 'booking-field gift-locked-bono';
+  lockedBanner.style.display = 'none';
+  els.typeService.parentElement.insertAdjacentElement('beforebegin', lockedBanner);
+
   function showError(msg) {
     els.error.textContent = msg;
     els.error.style.display = 'block';
@@ -48,6 +67,27 @@
   }
   function clearError() {
     els.error.style.display = 'none';
+  }
+
+  function unlockBono() {
+    lockedBono = null;
+    lockedBanner.style.display = 'none';
+    els.typeService.parentElement.style.display = '';
+    setGiftType('service');
+  }
+
+  function lockToBono(svc, sessions, price) {
+    lockedBono = { serviceId: svc.id, sessions, price, label: `${svc.name} · ${sessionsWord(sessions)}` };
+    els.typeService.parentElement.style.display = 'none';
+    els.serviceField.style.display = 'none';
+    els.amountField.style.display = 'none';
+    lockedBanner.innerHTML = `
+      <label>${t('bonoLockedLabel')}</label>
+      <p style="font-size:15px;font-weight:600;margin:4px 0 8px;">${lockedBono.label} — ${price.toFixed(0)} €</p>
+      <button type="button" class="gift-unlock-bono">${t('bonoLockedChange')}</button>
+    `;
+    lockedBanner.style.display = 'block';
+    lockedBanner.querySelector('.gift-unlock-bono').addEventListener('click', unlockBono);
   }
 
   function setGiftType(type) {
@@ -59,6 +99,16 @@
   }
   els.typeService.addEventListener('click', () => setGiftType('service'));
   els.typeAmount.addEventListener('click', () => setGiftType('amount'));
+
+  async function loadBonosFor(serviceId) {
+    try {
+      const res = await fetch(`${BOOKING_API_BASE}/bonos?lang=${LANG}`);
+      const data = await res.json();
+      return (data.bonos || []).filter((b) => b.serviceId === serviceId);
+    } catch (e) {
+      return [];
+    }
+  }
 
   async function loadServices() {
     try {
@@ -81,11 +131,18 @@
         });
         els.serviceSelect.appendChild(group);
       });
-      // Si se llega aquí desde la página de reserva con un tratamiento ya
-      // elegido (ver "booking-gift-link" en booking.js), se preselecciona.
-      const preselectId = new URLSearchParams(window.location.search).get('service');
-      if (preselectId && els.serviceSelect.querySelector(`option[value="${CSS.escape(preselectId)}"]`)) {
-        els.serviceSelect.value = preselectId;
+      // Si se llega aquí desde la página de reserva con un tratamiento (y,
+      // si había elegido bono, su nº de sesiones) ya seleccionado — ver
+      // "booking-gift-link" en booking.js — se preselecciona, y si venía
+      // con sesiones (>1) se bloquea como bono para no perder esa elección.
+      const svc = presetServiceId ? data.services.find((s) => s.id === presetServiceId) : null;
+      if (svc && presetSessions > 1) {
+        const tiers = await loadBonosFor(svc.id);
+        const configured = tiers.find((b) => b.sessions === presetSessions);
+        const price = configured ? configured.bonoPrice : Math.round(svc.price * presetSessions * 100) / 100;
+        lockToBono(svc, presetSessions, price);
+      } else if (svc) {
+        els.serviceSelect.value = svc.id;
       }
     } catch (e) {
       showError(t('loadServicesError'));
@@ -104,7 +161,7 @@
     }
 
     const body = {
-      giftType,
+      giftType: lockedBono ? 'bono' : giftType,
       fromName,
       toName,
       message: els.message.value.trim(),
@@ -113,7 +170,10 @@
       lang: LANG,
     };
 
-    if (giftType === 'service') {
+    if (lockedBono) {
+      body.serviceId = lockedBono.serviceId;
+      body.sessions = lockedBono.sessions;
+    } else if (giftType === 'service') {
       if (!els.serviceSelect.value) {
         showError(t('chooseTreatmentError'));
         return;

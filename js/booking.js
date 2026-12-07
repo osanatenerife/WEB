@@ -380,7 +380,12 @@
     if (els.giftLink) {
       if (service && service.price > 0) {
         els.giftLink.style.display = 'block';
-        els.giftLink.querySelector('a').href = `bono-regalo.html?service=${encodeURIComponent(service.id)}`;
+        // Si había elegido bono (varias sesiones) del tratamiento
+        // principal, se manda también — así bono-regalo.html no pierde esa
+        // elección y no hay que repetirla (ver lockToBono en gift.js).
+        const sessionsParam = state.wantsBono && state.bono && state.bono.sessions > 1
+          ? `&sessions=${state.bono.sessions}` : '';
+        els.giftLink.querySelector('a').href = `bono-regalo.html?service=${encodeURIComponent(service.id)}${sessionsParam}`;
       } else {
         els.giftLink.style.display = 'none';
       }

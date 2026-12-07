@@ -244,6 +244,11 @@ const GIFT_COLUMNS = [
   'buyerName', 'buyerEmail', 'buyerPhone',
   'recipientName', 'giftType', 'serviceId', 'serviceName', 'amount',
   'message', 'expiryDate', 'paymentIntentId', 'lang', 'redeemedAt',
+  // sessions: solo para giftType 'bono' (regalo de varias sesiones de un
+  // mismo tratamiento, p.ej. "Mentón · 3 sesiones") — vacío para 'service'
+  // (una sola sesión) y 'amount'. El equipo lo necesita visible al
+  // canjear, para dar de alta el bono con el nº de sesiones correcto.
+  'sessions',
 ];
 const GIFT_LAST_COL = colLetter(GIFT_COLUMNS.length);
 

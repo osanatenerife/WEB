@@ -833,7 +833,7 @@ function buildGiftEmailHtml({ lang }) {
 }
 
 async function handleGiftPayment(session) {
-  const { giftId, giftType, serviceId, amount, fromName, toName, message, buyerEmail, buyerPhone, lang } = session.metadata || {};
+  const { giftId, giftType, serviceId, sessions, amount, fromName, toName, message, buyerEmail, buyerPhone, lang } = session.metadata || {};
 
   // Stripe puede reenviar el mismo evento más de una vez — sin este chequeo,
   // un reenvío generaría un SEGUNDO bono regalo válido (con otro código)
@@ -848,11 +848,14 @@ async function handleGiftPayment(session) {
 
   const isEn = lang === 'en';
   const isIt = lang === 'it';
-  const service = giftType === 'service' ? services.find((s) => s.id === serviceId) : null;
+  const service = (giftType === 'service' || giftType === 'bono') ? services.find((s) => s.id === serviceId) : null;
   const serviceNameLocalized = (isEn ? (service && service.nameEn) : isIt ? (service && service.nameIt) : service && service.name) || (service && service.name) || '';
-  const itemLabel = giftType === 'service'
-    ? serviceNameLocalized
-    : (isEn ? `€${amount} to spend on any treatment` : isIt ? `${amount} € da spendere su qualsiasi trattamento` : `${amount} € para gastar en cualquier tratamiento`);
+  const sessionsWord = (n) => (isEn ? `${n} sessions` : isIt ? `${n} sedute` : `${n} sesiones`);
+  const itemLabel = giftType === 'bono'
+    ? `${serviceNameLocalized} · ${sessionsWord(sessions)}`
+    : giftType === 'service'
+      ? serviceNameLocalized
+      : (isEn ? `€${amount} to spend on any treatment` : isIt ? `${amount} € da spendere su qualsiasi trattamento` : `${amount} € para gastar en cualquier tratamiento`);
 
   const code = randomVoucherCode();
   const purchaseDate = new Date();
@@ -878,6 +881,7 @@ async function handleGiftPayment(session) {
       expiryDate: expiryDate.toISOString().slice(0, 10),
       paymentIntentId: session.payment_intent || '',
       lang: isEn ? 'en' : isIt ? 'it' : 'es',
+      sessions: giftType === 'bono' ? (sessions || '') : '',
     });
   } catch (sheetErr) {
     console.error('No se pudo guardar el bono regalo en la Sheet:', sheetErr);

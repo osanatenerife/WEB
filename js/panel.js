@@ -896,7 +896,9 @@
     codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') searchGift(); });
 
     function renderGiftResult(gift) {
-      const itemLabel = gift.giftType === 'service' ? gift.serviceName : `${gift.amount} € para gastar en cualquier tratamiento`;
+      const itemLabel = gift.giftType === 'bono'
+        ? `${gift.serviceName} · ${gift.sessions} sesiones`
+        : gift.giftType === 'service' ? gift.serviceName : `${gift.amount} € para gastar en cualquier tratamiento`;
       const isRedeemed = gift.status === 'redeemed';
       const statusPill = isRedeemed
         ? `<span class="panel-pill panel-pill-warn"><span class="dot"></span>Ya canjeado${gift.redeemedAt ? ` (${fmtDateShort(gift.redeemedAt.slice(0, 10))})` : ''}</span>`
