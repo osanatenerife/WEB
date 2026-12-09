@@ -387,6 +387,14 @@
       s.classList.toggle('done', stepNum < n);
     });
     window.scrollTo({ top: document.getElementById('booking-steps').offsetTop - 90, behavior: 'smooth' });
+    // El teléfono/email del paso 4 a veces ya vienen rellenos solos (datos
+    // recordados, o los pedidos antes para láser) sin que la clienta llegue
+    // a tocar esos campos — y checkLoyaltyBalance solo se disparaba con el
+    // evento "blur", así que nunca llegaba a comprobarse el saldo aunque ya
+    // lo tuviera. Al entrar al paso 4 se comprueba siempre (es barato:
+    // checkLoyaltyBalance no repite la llamada si el teléfono+email no han
+    // cambiado desde la última comprobación).
+    if (n === 4) checkLoyaltyBalance();
   }
 
   document.querySelectorAll('.booking-back').forEach((btn) => {
