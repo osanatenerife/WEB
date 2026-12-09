@@ -157,7 +157,7 @@
 }
 .booking-laser-phone-gate input::placeholder { color: var(--txt-soft); }
 .booking-laser-phone-gate input:focus { outline: none; border-color: var(--brown); }
-.booking-laser-greeting { max-width: 380px; padding: 16px 0; font-size: 14.5px; color: var(--txt); line-height: 1.5; }
+.booking-laser-greeting { flex-basis: 100%; max-width: 380px; padding: 0 0 8px; font-size: 14.5px; color: var(--txt); line-height: 1.5; }
 
 /* ── Paso 3: calendario ── */
 .booking-calendar { margin-bottom: 28px; max-width: 380px; }

@@ -24,7 +24,7 @@
     loading: { es: 'Cargando…', en: 'Loading…', it: 'Caricamento…' },
     loadEmployeesError: { es: 'No se pudieron cargar las profesionales.', en: 'Could not load the professionals.', it: 'Non è stato possibile caricare le professioniste.' },
     noEmployees: { es: 'No hay profesionales disponibles para este tratamiento. Escríbenos por WhatsApp.', en: 'No professionals available for this treatment. Message us on WhatsApp.', it: 'Nessuna professionista disponibile per questo trattamento. Scrivici su WhatsApp.' },
-    laserPhonePrompt: { es: 'Antes de elegir hora, dinos tu teléfono — así sabemos si ya eres clienta.', en: 'Before picking a time, tell us your phone number — this way we know if you\'re already a client.', it: 'Prima di scegliere l\'orario, dicci il tuo numero di telefono — così sappiamo se sei già nostra cliente.' },
+    laserPhonePrompt: { es: 'Antes de elegir hora, dinos tu teléfono — así sabemos si ya eres cliente.', en: 'Before picking a time, tell us your phone number — this way we know if you\'re already a client.', it: 'Prima di scegliere l\'orario, dicci il tuo numero di telefono — così sappiamo se sei già nostra cliente.' },
     laserPhonePlaceholder: { es: 'Tu teléfono', en: 'Your phone number', it: 'Il tuo telefono' },
     laserEmailPlaceholder: { es: 'Tu email (opcional, para saludarte)', en: 'Your email (optional, so we can greet you)', it: 'La tua email (facoltativa, per salutarti)' },
     laserPhoneContinue: { es: 'Continuar', en: 'Continue', it: 'Continua' },
