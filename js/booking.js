@@ -579,8 +579,9 @@
       <div class="booking-loyalty-balance">${canRedeem ? t('loyaltyBalanceText')(state.loyaltyBalance) : t('loyaltyBelowMinText')(state.loyaltyBalance)}</div>
       ${IS_DECEMBER ? `<p class="booking-loyalty-msg booking-loyalty-december">${t('loyaltyDecemberReminder')}</p>` : ''}
       ${canRedeem ? `
+        <label class="booking-loyalty-redeem-question">${t('loyaltyRedeemLabel')}</label>
         <div class="booking-loyalty-redeem-row">
-          <input type="number" min="${MIN_REDEEM}" step="1" inputmode="numeric" placeholder="${t('loyaltyRedeemLabel')}">
+          <input type="number" min="${MIN_REDEEM}" step="1" inputmode="numeric" placeholder="€">
           <button type="button" class="booking-loyalty-redeem-btn">${t('loyaltyRedeemBtn')}</button>
         </div>
         <p class="booking-loyalty-msg" style="display:none;"></p>

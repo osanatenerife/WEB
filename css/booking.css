@@ -249,7 +249,8 @@
   text-transform: uppercase; color: var(--brown); margin-bottom: 6px;
 }
 .booking-loyalty-balance { font-family: 'Raleway', sans-serif; font-size: 13px; color: var(--txt); line-height: 1.5; }
-.booking-loyalty-redeem-row { display: flex; gap: 8px; margin-top: 10px; }
+.booking-loyalty-redeem-question { display: block; font-size: 12px; color: var(--txt-mid); margin-top: 10px; }
+.booking-loyalty-redeem-row { display: flex; gap: 8px; margin-top: 6px; }
 .booking-loyalty-redeem-row input {
   flex: 1; min-width: 0; padding: 11px 14px; border: 1px solid var(--line); background: none;
   font-family: 'Raleway', sans-serif; font-size: 13px; color: var(--txt);
