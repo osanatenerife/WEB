@@ -533,6 +533,14 @@
     const box = els.loyaltyBox;
     if (!box) return;
 
+    // Si ya había un canje aplicado pero el carrito cambió después (se
+    // añadió un tratamiento de Ana, una promoción, o un código de
+    // descuento) y eso bloquea el canje, redeemAmount() ya devuelve 0 — se
+    // limpia aquí para no enseñar "Saldo canjeado: -0,00 €" con un botón de
+    // quitar que no quita nada real (el cobro ya era correcto, esto solo
+    // arreglaba el aviso, no el importe).
+    if (state.redeemAmount > 0 && redeemAmount() <= 0) state.redeemAmount = 0;
+
     // Ya canjeado: se muestra siempre lo aplicado — solo se puede quitar,
     // no cambiar el importe (para eso se quita y se vuelve a canjear).
     if (state.redeemAmount > 0) {
