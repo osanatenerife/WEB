@@ -72,6 +72,12 @@ module.exports = [
       4: { open: '11:00', close: '18:00' }, // jueves
       5: { open: '11:00', close: '18:00' }, // viernes
       6: { open: '11:00', close: '18:00' }, // sábado
+      // Excepciones puntuales para UN día concreto (no cambian el horario
+      // semanal normal, solo ese día) — ver resolveDaySchedule en
+      // lib/availability.js. Quitar la entrada cuando ya no haga falta.
+      overrides: {
+        '2026-12-23': { open: '10:00', close: '18:00' }, // recupera 4h
+      },
     },
   },
   {

@@ -19,6 +19,18 @@ function isClosureDate(dateStr) {
   return (hours.closures || []).some((c) => dateStr >= c.start && dateStr <= c.end);
 }
 
+// Excepción puntual de horario para UN día concreto (p.ej. una empleada
+// recupera horas trabajando más temprano un día en particular) — se guarda
+// en weeklySchedule.overrides['YYYY-MM-DD'] junto al horario semanal normal
+// (ver config/employees.js). Las claves de día de semana (0-6) no se tocan,
+// así que esto no afecta a nada que solo mire weeklySchedule[weekday].
+function resolveDaySchedule(dateStr, weeklySchedule) {
+  const overrides = weeklySchedule && weeklySchedule.overrides;
+  if (overrides && overrides[dateStr]) return overrides[dateStr];
+  const weekday = new Date(`${dateStr}T12:00:00Z`).getUTCDay();
+  return (weeklySchedule || hours.weekly)[weekday];
+}
+
 /**
  * Calcula los huecos disponibles para un día concreto.
  * @param {string} dateStr  "YYYY-MM-DD" (fecha local del centro)
@@ -35,8 +47,7 @@ async function getAvailableSlots(dateStr, calendarId, durationMinutes, weeklySch
   // poder pasar de la hora de cierre real.
   const ignoreClosingTime = !!(opts && opts.ignoreClosingTime);
   if (isClosureDate(dateStr)) return [];
-  const weekday = new Date(`${dateStr}T12:00:00Z`).getUTCDay();
-  const daySchedule = (weeklySchedule || hours.weekly)[weekday];
+  const daySchedule = resolveDaySchedule(dateStr, weeklySchedule);
   if (!daySchedule || daySchedule.closed) return [];
 
   const dayStartISO = localToISO(dateStr, daySchedule.open, hours.timezone);
@@ -112,8 +123,7 @@ async function getAvailableSlots(dateStr, calendarId, durationMinutes, weeklySch
 async function isRangeFree(dateStr, calendarId, startISO, endISO, weeklySchedule, opts) {
   const ignoreClosingTime = !!(opts && opts.ignoreClosingTime);
   if (isClosureDate(dateStr)) return false;
-  const weekday = new Date(`${dateStr}T12:00:00Z`).getUTCDay();
-  const daySchedule = (weeklySchedule || hours.weekly)[weekday];
+  const daySchedule = resolveDaySchedule(dateStr, weeklySchedule);
   if (!daySchedule || daySchedule.closed) return false;
 
   const dayEndISO = localToISO(dateStr, ignoreClosingTime ? '23:00' : daySchedule.close, hours.timezone);
