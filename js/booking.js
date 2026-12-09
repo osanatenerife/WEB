@@ -106,6 +106,7 @@
     loyaltyRedeemBlockedByDiscount: { es: 'No puedes canjear saldo y usar un código de descuento a la vez. Quita el código si quieres canjear saldo.', en: "You can't redeem balance and use a discount code at the same time. Remove the code if you want to redeem balance.", it: 'Non puoi utilizzare il saldo e un codice sconto insieme. Rimuovi il codice se vuoi usare il saldo.' },
     loyaltyDiscountBlockedByRedeem: { es: 'Ya has canjeado saldo de fidelidad — quítalo si quieres usar un código de descuento.', en: "You've already redeemed loyalty balance — remove it if you want to use a discount code.", it: 'Hai già utilizzato il saldo fedeltà — rimuovilo se vuoi usare un codice sconto.' },
     loyaltyBlockedByPromo: { es: 'El saldo de fidelidad no se puede canjear en promociones.', en: "Loyalty balance can't be redeemed on promotions.", it: 'Il saldo fedeltà non è utilizzabile sulle promozioni.' },
+    loyaltyBlockedByAnna: { es: 'El saldo de fidelidad no se puede canjear en este tratamiento.', en: "Loyalty balance can't be redeemed on this treatment.", it: 'Il saldo fedeltà non è utilizzabile su questo trattamento.' },
     loyaltyDecemberReminder: { es: '✦ Tus puntos caducan el 31 de diciembre — ¡canjéalos antes de que termine el mes! Este mes no hay importe mínimo.', en: '✦ Your points expire on December 31st — redeem them before the month ends! No minimum amount this month.', it: '✦ I tuoi punti scadono il 31 dicembre — utilizzali prima della fine del mese! Questo mese non c\'è un importo minimo.' },
     loyaltyRedeemLine: { es: 'Saldo de fidelidad canjeado', en: 'Loyalty balance redeemed', it: 'Saldo fedeltà utilizzato' },
     termsLabel: {
@@ -295,13 +296,27 @@
     if (state.service && state.service.category === promoLabel) return true;
     return state.extraServices.some((s) => s.category === promoLabel);
   }
+  // Tampoco se puede canjear en los tratamientos exclusivos de Ana (toda la
+  // categoría Masajes, más maderoterapia y drenaje linfático, que están en
+  // Corporales) — debe coincidir con NO_REDEEM_CATEGORY/NO_REDEEM_IDS en
+  // booking-api/src/config/loyalty.js.
+  const NO_REDEEM_CATEGORY = 'Masajes';
+  const NO_REDEEM_IDS = ['maderoterapia', 'drenaje-linfatico-50', 'drenaje-linfatico-manuela-shala'];
+  function blocksRedeem(s) {
+    return !!s && (s.category === NO_REDEEM_CATEGORY || NO_REDEEM_IDS.includes(s.id));
+  }
+  function hasAnnaRedeemBlock() {
+    if (blocksRedeem(state.service)) return true;
+    return state.extraServices.some(blocksRedeem);
+  }
   // El canje de saldo de fidelidad solo está disponible para sesiones
   // sueltas (no para compras de bono, que van por bono-checkout — ver
-  // handleSubmit), nunca a la vez que un código de descuento, y nunca en
-  // promociones. Se limita también a lo que cuesta la reserva, por si el
-  // carrito cambia después de haber canjeado un importe mayor.
+  // handleSubmit), nunca a la vez que un código de descuento, nunca en
+  // promociones, y nunca en tratamientos de Ana. Se limita también a lo que
+  // cuesta la reserva, por si el carrito cambia después de haber canjeado
+  // un importe mayor.
   function redeemAmount() {
-    if (hasAnyBono() || discountAmount() > 0 || hasAnyPromo()) return 0;
+    if (hasAnyBono() || discountAmount() > 0 || hasAnyPromo() || hasAnnaRedeemBlock()) return 0;
     return Math.min(state.redeemAmount || 0, rawPrice());
   }
   function totalPrice() {
@@ -537,13 +552,15 @@
     }
 
     const blockedByPromo = hasAnyPromo();
+    const blockedByAnna = hasAnnaRedeemBlock();
     const blockedByDiscount = discountIsStillValid();
     box.style.display = 'block';
-    if (blockedByPromo || blockedByDiscount) {
+    if (blockedByPromo || blockedByAnna || blockedByDiscount) {
+      const msg = blockedByPromo ? t('loyaltyBlockedByPromo') : blockedByAnna ? t('loyaltyBlockedByAnna') : t('loyaltyRedeemBlockedByDiscount');
       box.innerHTML = `
         <div class="booking-loyalty-label">${t('loyaltyTitle')}</div>
         <div class="booking-loyalty-balance">${t('loyaltyBalanceText')(state.loyaltyBalance)}</div>
-        <p class="booking-loyalty-msg error">${blockedByPromo ? t('loyaltyBlockedByPromo') : t('loyaltyRedeemBlockedByDiscount')}</p>
+        <p class="booking-loyalty-msg error">${msg}</p>
       `;
       return;
     }

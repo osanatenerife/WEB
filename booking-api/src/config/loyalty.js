@@ -41,6 +41,18 @@ function round2(n) {
   return Math.round(n * 100) / 100;
 }
 
+// El saldo tampoco se puede canjear en los tratamientos exclusivos de Ana
+// (masajes — toda esa categoría, incluido kobido/lifting facial — más
+// maderoterapia y drenaje linfático, que están en Corporales). Por
+// categoría/id en vez de por empleada asignada, para no depender de
+// config/employees.js: si algún día Ana deja de ser la única que los hace,
+// esta lista se revisa aparte.
+const NO_REDEEM_CATEGORY = 'Masajes';
+const NO_REDEEM_IDS = ['maderoterapia', 'drenaje-linfatico-50', 'drenaje-linfatico-manuela-shala'];
+function blocksLoyaltyRedeem(service) {
+  return !!service && (service.category === NO_REDEEM_CATEGORY || NO_REDEEM_IDS.includes(service.id));
+}
+
 // El saldo ganado ('earn') caduca cada 31 de diciembre — la cuenta empieza
 // de cero cada 1 de enero. Lo canjeado ('redeem') se resta siempre, sin
 // caducidad (ya salió de la cuenta cuando se usó) — igual que una
@@ -69,5 +81,5 @@ function currentExpiryDate() {
 module.exports = {
   BASE_RATE, CASH_BONUS, earnRateFor, MIN_REDEEM_AMOUNT,
   computeLoyaltyBalance, currentExpiryDate,
-  isDecemberGracePeriod, minRedeemAmount,
+  isDecemberGracePeriod, minRedeemAmount, blocksLoyaltyRedeem,
 };

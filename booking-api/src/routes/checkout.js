@@ -14,7 +14,7 @@ const { handleBookingPayment } = require('./webhook');
 const { withLock } = require('../lib/asyncLock');
 const crypto = require('crypto');
 const { getLoyaltyMovementsForPhone, getAllBookings, getAllSessionBonos } = require('../lib/sheets');
-const { computeLoyaltyBalance, minRedeemAmount } = require('../config/loyalty');
+const { computeLoyaltyBalance, minRedeemAmount, blocksLoyaltyRedeem } = require('../config/loyalty');
 const { normalizePhone } = require('../lib/clientId');
 
 const router = express.Router();
@@ -112,6 +112,11 @@ router.post('/checkout', async (req, res) => {
   // puntuales ya rebajadas) — solo en tratamientos/packs a precio normal.
   if (redeemRequested > 0 && [service, ...additionalServices].some((s) => s.category === 'Promociones')) {
     return res.status(400).json({ error: 'El canje de saldo de fidelidad no aplica a promociones.' });
+  }
+  // Tampoco en los tratamientos de Ana (masajes, drenaje linfático,
+  // maderoterapia) — ver NO_REDEEM_ANNA_IDS.
+  if (redeemRequested > 0 && [service, ...additionalServices].some((s) => blocksLoyaltyRedeem(s))) {
+    return res.status(400).json({ error: 'El canje de saldo de fidelidad no aplica a este tratamiento.' });
   }
 
   // Algunas promociones limitan cuántas sesiones puede comprar la misma
