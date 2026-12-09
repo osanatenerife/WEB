@@ -228,9 +228,13 @@
     const pieces = otherItems.map((s) => s.durationMinutes || 0);
     if (laserItems.length) {
       const override = findLaserComboOverride(laserItems);
-      pieces.push(override != null
+      let laserMinutes = override != null
         ? override
-        : laserItems.reduce((sum, s) => sum + s.cabinMinutes, 0) + LASER_OVERHEAD_MINUTES);
+        : laserItems.reduce((sum, s) => sum + s.cabinMinutes, 0) + LASER_OVERHEAD_MINUTES;
+      // 3+ zonas combinadas sin override exacto: tope en 60 min, igual que
+      // en durationForItems (booking-api/src/lib/pricing.js).
+      if (override == null && laserItems.length >= 3) laserMinutes = Math.min(laserMinutes, 60);
+      pieces.push(laserMinutes);
     }
     const naive = pieces.reduce((sum, m) => sum + m, 0) + modifiers;
     if (pieces.length < 2) return naive;

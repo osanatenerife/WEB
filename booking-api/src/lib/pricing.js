@@ -68,9 +68,15 @@ function durationForItems(mainItems, extrasMinutes = 0) {
   const pieces = otherItems.map((s) => s.durationMinutes);
   if (laserItems.length) {
     const override = findLaserComboOverride(laserItems);
-    pieces.push(override != null
+    let laserMinutes = override != null
       ? override
-      : laserItems.reduce((sum, s) => sum + s.cabinMinutes, 0) + LASER_OVERHEAD_MINUTES);
+      : laserItems.reduce((sum, s) => sum + s.cabinMinutes, 0) + LASER_OVERHEAD_MINUTES;
+    // 3 o más zonas combinadas sin un override exacto confirmado: en la
+    // práctica no lleva mucho más que un cuerpo completo, así que se tope
+    // en 60 min — si no, la suma de zonas grandes puede pasar de sobra de
+    // 60 y parecer que no hay citas disponibles cuando sí las hay.
+    if (override == null && laserItems.length >= 3) laserMinutes = Math.min(laserMinutes, 60);
+    pieces.push(laserMinutes);
   }
 
   const naive = pieces.reduce((sum, m) => sum + m, 0) + extrasMinutes;
