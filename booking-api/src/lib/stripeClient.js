@@ -21,7 +21,7 @@ function getStripe() {
  * Crea una sesión de Stripe Checkout para cobrar la seña o el total.
  * amountEuros puede tener decimales (p.ej. seña del 20%).
  */
-async function createCheckoutSession({ amountEuros, description, successUrl, cancelUrl, metadata, allowKlarna }) {
+async function createCheckoutSession({ amountEuros, description, successUrl, cancelUrl, metadata, allowKlarna, expiresInMinutes }) {
   const stripeClient = getStripe();
   const amountCents = Math.round(amountEuros * 100);
   // La cuenta de Stripe tiene varias "configuraciones de métodos de pago"
@@ -62,10 +62,14 @@ async function createCheckoutSession({ amountEuros, description, successUrl, can
     success_url: successUrl,
     cancel_url: cancelUrl,
     metadata,
-    // Solo 30 minutos para pagar (el mínimo que permite Stripe): si no se
-    // completa el pago, el webhook "checkout.session.expired" libera el
-    // hueco que habíamos bloqueado en el calendario.
-    expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
+    // Por defecto, solo 30 minutos para pagar (el mínimo que permite
+    // Stripe): si no se completa el pago, el webhook "checkout.session.expired"
+    // libera el hueco que habíamos bloqueado en el calendario. Para enlaces
+    // que NO bloquean ningún hueco (p.ej. un presupuesto a medida que se
+    // manda para que la clienta lo revise con calma) se puede pedir un
+    // plazo más largo con expiresInMinutes — 24h es el máximo que admite
+    // Stripe, no hay forma de dejarlo abierto más tiempo que eso.
+    expires_at: Math.floor(Date.now() / 1000) + Math.min(expiresInMinutes || 30, 24 * 60) * 60,
   });
   return session;
 }

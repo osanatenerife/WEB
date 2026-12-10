@@ -2488,6 +2488,11 @@ router.post('/panel/custom-quote', async (req, res) => {
       successUrl: `${origin}${thanksPath}?estado=ok`,
       cancelUrl: `${origin}${thanksPath}?estado=cancelado`,
       allowKlarna: true, // siempre pago 100% online, tiene sentido ofrecer financiación
+      // Un presupuesto no bloquea ningún hueco de calendario — la clienta
+      // puede tardar horas en decidirse, así que el enlace necesita durar
+      // mucho más que los 30 minutos por defecto (pensados para no dejar
+      // un hueco de cita reservado de mentira). 24h es el máximo de Stripe.
+      expiresInMinutes: 24 * 60,
       metadata: {
         type: 'custom_quote',
         quoteId,
