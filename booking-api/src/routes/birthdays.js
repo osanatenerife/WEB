@@ -35,6 +35,7 @@ const EMAIL_STRINGS = {
       <p style="font-size:20px;font-weight:700;letter-spacing:2px;margin:16px 0;">${BIRTHDAY_PROMO_CODE}</p>
       <p><a href="https://osana.es/reserva.html">Reserva tu cita aquí</a>.</p>
       <p>¡Te esperamos para celebrarlo contigo!<br>Osana</p>
+      <p style="font-size:11px;color:#999;margin-top:16px;">Este descuento no es aplicable a la compra de bonos de sesiones, solo a tratamientos sueltos.</p>
       ${unsubscribeFooter(email, 'es')}
     `,
   },
@@ -47,6 +48,7 @@ const EMAIL_STRINGS = {
       <p style="font-size:20px;font-weight:700;letter-spacing:2px;margin:16px 0;">${BIRTHDAY_PROMO_CODE}</p>
       <p><a href="https://osana.es/en/reserva.html">Book your appointment here</a>.</p>
       <p>We'd love to celebrate with you!<br>Osana</p>
+      <p style="font-size:11px;color:#999;margin-top:16px;">This discount does not apply to the purchase of session packages, only to single treatments.</p>
       ${unsubscribeFooter(email, 'en')}
     `,
   },
@@ -59,6 +61,7 @@ const EMAIL_STRINGS = {
       <p style="font-size:20px;font-weight:700;letter-spacing:2px;margin:16px 0;">${BIRTHDAY_PROMO_CODE}</p>
       <p><a href="https://osana.es/it/reserva.html">Prenota qui il tuo appuntamento</a>.</p>
       <p>Non vediamo l'ora di festeggiare con te!<br>Osana</p>
+      <p style="font-size:11px;color:#999;margin-top:16px;">Questo sconto non è applicabile all'acquisto di pacchetti di sedute, solo ai trattamenti singoli.</p>
       ${unsubscribeFooter(email, 'it')}
     `,
   },
