@@ -697,13 +697,13 @@
       // La pestaña de Promociones solo aparece cuando hay alguna activa de
       // verdad (el backend ya filtra por activeFrom/activeUntil en
       // routes/services.js) — si no hay ninguna, no se añade la categoría y
-      // no sale el botón. Cuando sí hay, se enseña la primera y ya abierta
-      // de entrada, para que sea lo primero que vea la clienta.
+      // no sale el botón. Cuando sí hay, va la última de todas (no antes
+      // que Depilación Láser SHR ni las demás).
       const promoLabel = t('promoCategory');
       const categories = Object.keys(servicesByCategory);
       if (categories.includes(promoLabel)) {
         categories.splice(categories.indexOf(promoLabel), 1);
-        categories.unshift(promoLabel);
+        categories.push(promoLabel);
       }
       activeCategory = categories[0];
       renderCatPills(categories);
@@ -878,7 +878,7 @@
   const MULTI_SESSION_MAX = 3;
   function isMultiSessionEligible(svc) {
     if (!svc || !(svc.price > 0)) return false;
-    if (svc.category === t('promoCategory')) return !svc.id.includes('presoterapia');
+    if (svc.category === t('promoCategory')) return !svc.id.includes('presoterapia') && !svc.id.includes('hollywood');
     return !svc.pack;
   }
   // Cantidades posibles para un tratamiento, en orden: [1, 2, 3, 6...]

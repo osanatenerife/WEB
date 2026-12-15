@@ -1535,8 +1535,14 @@
   async function renderVisitBuilder(slot, client, prefill) {
     slot.innerHTML = `<div class="panel-new-appt"><p class="panel-status">Cargando…</p></div>`;
     const allServices = await loadImportServicesOnce();
+    // Para AÑADIR un tratamiento nuevo no se ofrecen promos ya caducadas
+    // (Black Friday, etc.) en el desplegable — allServices (sin filtrar)
+    // se sigue usando tal cual más abajo para resolver bonos/sesiones YA
+    // vendidos de esas promos, que no deben desaparecer del sistema.
+    const now = new Date();
+    const isPromoStillActive = (s) => !(s.activeUntil && new Date(s.activeUntil) <= now);
     const byCategory = {};
-    allServices.forEach((s) => { (byCategory[s.category] = byCategory[s.category] || []).push(s); });
+    allServices.filter(isPromoStillActive).forEach((s) => { (byCategory[s.category] = byCategory[s.category] || []).push(s); });
     const catalogOptionsHtml = Object.keys(byCategory).map((cat) => `
       <optgroup label="${cat}">
         ${byCategory[cat].map((s) => `<option value="${s.id}">${s.name} — ${s.price} €</option>`).join('')}
