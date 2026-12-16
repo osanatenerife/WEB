@@ -9,10 +9,14 @@
 // la comisión de tarjeta, así que tiene sentido devolver parte).
 // ============================================================
 
-const BASE_RATE = { cejas: 0.04, laser: 0.04, corporal: 0.04, facial: 0.04, venta: 0.04 };
+const BASE_RATE = { cejas: 0.04, laser: 0.04, corporal: 0.04, facial: 0.04 };
 const CASH_BONUS = 0.02; // +2% si esa parte se pagó en efectivo
 
+// La compra de productos ('venta', tanto suelta como enganchada a una
+// cita) no acumula saldo de fidelidad — ni siquiera el plus de efectivo.
+// Solo tratamientos y bonos de sesiones acumulan.
 function earnRateFor(category, paidHow) {
+  if (category === 'venta') return 0;
   const base = BASE_RATE[category] !== undefined ? BASE_RATE[category] : BASE_RATE.facial;
   return paidHow === 'efectivo' ? base + CASH_BONUS : base;
 }

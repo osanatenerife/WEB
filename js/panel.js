@@ -809,7 +809,7 @@
           </div>
         </div>
         <div class="panel-field-row">
-          <div class="panel-field"><label>Teléfono de la clienta (opcional, para acumular puntos)</label><input type="text" class="ps-phone"></div>
+          <div class="panel-field"><label>Teléfono de la clienta (opcional, para enlazarlo con su ficha)</label><input type="text" class="ps-phone"></div>
           <div class="panel-field"><label>Nombre (opcional)</label><input type="text" class="ps-name"></div>
         </div>
         <button type="button" class="panel-btn panel-btn-primary panel-confirm-sale">Guardar venta</button>

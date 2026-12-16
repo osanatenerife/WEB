@@ -1874,10 +1874,9 @@ router.post('/panel/close', async (req, res) => {
   }
 });
 
-// ── Registrar venta de producto suelta (no ligada a ninguna cita) — si se
-// identifica a la clienta (teléfono), también acumula saldo de fidelidad
-// sobre el importe, igual que un tratamiento o un bono (pero ese saldo
-// nunca se podrá gastar para pagar otro producto, solo tratamientos/bonos).
+// ── Registrar venta de producto suelta (no ligada a ninguna cita) — la
+// compra de productos no acumula saldo de fidelidad (solo tratamientos y
+// bonos de sesiones, ver earnRateFor en config/loyalty.js).
 const EXTRA_CATEGORIES = ['facial', 'corporal', 'laser', 'cejas', 'venta'];
 
 router.post('/panel/product-sale', async (req, res) => {
@@ -1904,22 +1903,6 @@ router.post('/panel/product-sale', async (req, res) => {
       clientName: clientName || '',
       clientEmail: clientEmail || '',
     });
-
-    // Si esta línea va enganchada a una cita, cómo se pagó se decide UNA
-    // sola vez al cerrar toda la visita (junto con el tratamiento) — no
-    // aquí, para no pedir la forma de pago dos veces en el mismo sitio.
-    // El saldo de fidelización se acumula entonces, no ahora.
-    if (!bookingId && clientPhone && clientPhone.trim()) {
-      await earnLoyalty({
-        booking: {
-          phone: clientPhone.trim(), email: clientEmail || '', name: clientName || '',
-          bookingId: saleId, serviceName: product,
-        },
-        portionAmount: Number(amount),
-        paidHow: paidHow || 'tarjeta',
-        category: cat,
-      });
-    }
 
     res.json({ ok: true, saleId });
   } catch (err) {
