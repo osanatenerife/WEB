@@ -3117,7 +3117,20 @@ router.get('/panel/payments-log', async (req, res) => {
     advanceDeposits.forEach((d) => addTotal(d.paidHow, d.amount));
     extraLines.forEach((e) => addTotal(e.paidHow, e.amount));
 
-    res.json({ from, to, closedBookings, advanceDeposits, extraLines, totals });
+    // Citas del rango que ya han pasado pero siguen sin cerrar: no entran en
+    // ningún total, así que se devuelven aparte para poder avisar de que al
+    // total le falta algo.
+    const now = Date.now();
+    const unclosedBookings = bookings
+      .filter((b) => inRange(b.date) && b.status === 'confirmed'
+        && (b.finalAmount === undefined || b.finalAmount === '')
+        && appointmentDateTime(b).getTime() < now)
+      .map((b) => ({
+        bookingId: b.bookingId, date: b.date, time: b.time, name: b.name, phone: b.phone, serviceName: b.serviceName,
+      }))
+      .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+
+    res.json({ from, to, closedBookings, advanceDeposits, extraLines, totals, unclosedBookings });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'No se pudo cargar el registro de cobros.' });

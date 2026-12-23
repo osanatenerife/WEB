@@ -173,6 +173,13 @@ body {
 .line-item-price { font-size: 13px; font-weight: 700; color: var(--clay); white-space: nowrap; }
 .line-item-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .line-item-edit { background: var(--panel-2); border: 1px dashed var(--line); border-radius: 6px; padding: 14px 16px; margin-top: 10px; }
+.pp-totals { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; margin: 12px 0 10px; max-width: 460px; color: var(--ink-soft); font-size: 14px; }
+.pp-total-main, .pp-total-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.pp-total-main { font-size: 20px; color: var(--clay); padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.pp-total-row { padding: 4px 0; }
+.pp-total-sub { font-size: 12px; color: var(--ink-faint); padding-bottom: 4px; }
+.pp-unclosed { margin: 0 0 14px; font-size: 13px; }
+.pp-unclosed-row { padding: 4px 0; }
 .pp-edit-row { display: flex; gap: 6px; flex-wrap: wrap; }
 .pp-edit-form, .pp-edit-extra-form { background: var(--panel-2); border: 1px dashed var(--line); border-radius: 6px; padding: 14px 16px; margin-top: 8px; }
 .type-tabs, .cat-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }

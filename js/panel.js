@@ -306,10 +306,32 @@
       try {
         const data = await panelFetch(`/panel/payments-log?from=${fromInput.value}&to=${toInput.value}`, { method: 'GET' });
         const totalsEntries = Object.entries(data.totals || {});
+        const grandTotal = totalsEntries.reduce((sum, [, v]) => sum + v, 0);
+        // Parte de "tarjeta" que entró por la web (Stripe) y no pasa por el
+        // datáfono — sin separarla, la tarjeta nunca cuadra con el datáfono.
+        const onlineCard = (data.closedBookings || []).reduce((sum, b) => sum + (!b.depositPaidHow && b.onlinePaid > 0 ? b.onlinePaid : 0), 0);
         const totalsHtml = totalsEntries.length
-          ? `<p class="panel-status" style="margin:10px 0;"><b>Totales del rango:</b> ${totalsEntries.map(([k, v]) => `${k}: <b>${v.toFixed(2)} €</b>`).join(' · ')}</p>
-             <p class="line-item-meta" style="margin:-6px 0 10px;">Incluye las señas pagadas online (siempre como tarjeta), sumadas al día de la cita — no hace falta añadirlas aparte del extracto de Stripe.</p>`
+          ? `<div class="pp-totals">
+               <div class="pp-total-main"><span>Total cobrado</span><b>${grandTotal.toFixed(2)} €</b></div>
+               ${totalsEntries.map(([k, v]) => `
+               <div class="pp-total-row"><span>${escapeHtml(k.charAt(0).toUpperCase() + k.slice(1))}</span><b>${v.toFixed(2)} €</b></div>
+               ${k === 'tarjeta' && onlineCard > 0 ? `<div class="pp-total-sub">En el centro: ${Math.max(0, v - onlineCard).toFixed(2)} € · Online (Stripe): ${onlineCard.toFixed(2)} €</div>` : ''}`).join('')}
+             </div>
+             <p class="panel-status" style="margin:0 0 10px;">Las señas pagadas online ya están incluidas como tarjeta, en el día de la cita.</p>`
           : '<p class="panel-status">No hay cobros registrados en ese rango.</p>';
+
+        // Citas ya pasadas sin cerrar: no suman en ningún total.
+        const unclosed = data.unclosedBookings || [];
+        const unclosedHtml = unclosed.length
+          ? `<div class="pp-unclosed">
+               <p class="panel-error" style="display:block;margin:0 0 6px;">⚠️ ${unclosed.length === 1 ? 'Falta 1 cita por cerrar: no está' : `Faltan ${unclosed.length} citas por cerrar: no están`} en el total.</p>
+               ${unclosed.map((b) => `
+               <div class="line-item-row pp-unclosed-row">
+                 <span>${escapeHtml(b.name)} <span class="line-item-meta">${b.date} ${b.time} · ${escapeHtml(b.serviceName)}</span></span>
+                 <button type="button" class="panel-btn panel-btn-ghost panel-btn-sm pp-goto-client" data-phone="${escapeHtml(b.phone || '')}">Ver ficha</button>
+               </div>`).join('')}
+             </div>`
+          : '';
 
         // Cuántas líneas tienen la forma de pago sin asignar — antes había
         // que leer toda la lista de citas y extras una por una para
@@ -390,8 +412,9 @@
           </div>`).join('') || '<p class="panel-status">Sin señas cobradas en persona en este rango.</p>';
 
         resultEl.innerHTML = `
-          ${unassignedHtml}
           ${totalsHtml}
+          ${unclosedHtml}
+          ${unassignedHtml}
           <div class="panel-section-label">Señas/pagos por adelantado cobrados en persona</div>
           <p class="panel-status" style="margin:0 0 10px;">Contados el día en que se cobraron de verdad, no el día de la cita.</p>
           ${depositsHtml}
