@@ -7,7 +7,7 @@
 
 :root {
   --cream:   #e8e2d8;
-  --cream2:  #f6eeda;
+  --cream2:  #f3ece2;
   --svc-bg:  #fdfaf5;
   --dark:    #1a1612;
   --mid:     #2e2820;
@@ -47,7 +47,7 @@ nav#main-nav {
   padding: 0 48px; height: 68px;
   display: flex; align-items: center; justify-content: space-between;
   background: var(--dark);
-  border: 1px solid rgba(246,238,218,0.1);
+  border: 1px solid rgba(243,236,226,0.1);
   border-radius: 14px;
   box-shadow: 0 14px 34px rgba(20,16,12,0.22);
 }
@@ -94,7 +94,7 @@ nav#main-nav {
 .nav-lang {
   font-size: 10px; font-weight: 600; letter-spacing: 0.1em;
   color: var(--cream2); text-decoration: none; opacity: 0.72;
-  border: 1px solid rgba(246,238,218,0.25); padding: 5px 11px;
+  border: 1px solid rgba(243,236,226,0.25); padding: 5px 11px;
   transition: opacity 0.2s, border-color 0.2s, color 0.2s;
 }
 .nav-lang:hover { opacity: 1; border-color: var(--gold); color: var(--gold); }

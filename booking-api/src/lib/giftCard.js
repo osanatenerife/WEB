@@ -96,7 +96,7 @@ function buildSvgOverlay({ fromName, toName, itemLabel, message, expiryLabel, co
 
   return `
   <svg width="${CARD_W}" height="${CARD_H}" xmlns="http://www.w3.org/2000/svg">
-    <rect x="${PANEL.left}" y="${PANEL.top}" width="${PANEL_W}" height="${PANEL.bottom - PANEL.top}" fill="#f6eeda" fill-opacity="0.58"/>
+    <rect x="${PANEL.left}" y="${PANEL.top}" width="${PANEL_W}" height="${PANEL.bottom - PANEL.top}" fill="#f3ece2" fill-opacity="0.58"/>
 
     <text x="${CARD_W / 2}" y="230" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="72" letter-spacing="10" fill="${TXT}">${strings.title}</text>
     <text x="${CARD_W / 2}" y="288" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="32" fill="${TXT_MID}">${strings.tagline}</text>

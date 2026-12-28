@@ -74,9 +74,9 @@ function estimatedEarnLine(primaryServiceId, paidOnline, lang) {
   if (!category) return '';
   const earned = round2(paidOnline * earnRateFor(category, 'tarjeta'));
   if (earned <= 0) return '';
-  if (lang === 'en') return `<p style="margin:0 0 4px;color:#f6eeda;font-size:14px;font-weight:600;">+${earned.toFixed(2)} € earned from this booking</p>`;
-  if (lang === 'it') return `<p style="margin:0 0 4px;color:#f6eeda;font-size:14px;font-weight:600;">+${earned.toFixed(2)} € guadagnati con questa prenotazione</p>`;
-  return `<p style="margin:0 0 4px;color:#f6eeda;font-size:14px;font-weight:600;">+${earned.toFixed(2)} € ganados con esta reserva</p>`;
+  if (lang === 'en') return `<p style="margin:0 0 4px;color:#f3ece2;font-size:14px;font-weight:600;">+${earned.toFixed(2)} € earned from this booking</p>`;
+  if (lang === 'it') return `<p style="margin:0 0 4px;color:#f3ece2;font-size:14px;font-weight:600;">+${earned.toFixed(2)} € guadagnati con questa prenotazione</p>`;
+  return `<p style="margin:0 0 4px;color:#f3ece2;font-size:14px;font-weight:600;">+${earned.toFixed(2)} € ganados con esta reserva</p>`;
 }
 
 const BOOKING_EMAIL_STRINGS = {
@@ -204,10 +204,10 @@ async function sendBookingConfirmationEmail({ clientEmail, clientName, clientPho
   const loyaltyLine = await loyaltyBalanceLine(clientPhone, lang);
   const loyaltyConditionsHtml = `<ul style="margin:10px 0 0;padding:0 0 0 16px;text-align:left;color:#cbbfae;font-size:11px;line-height:1.7;">${t.conditions.map((c) => `<li>${c}</li>`).join('')}</ul>`;
 
-  const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;background:#f6eeda;">
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;background:#f3ece2;">
     <div style="background:#1a1612;padding:30px 24px 26px;text-align:center;">
       <img src="https://osana.es/images/logo-full-blanco.png" alt="Osana" style="height:36px;width:auto;display:inline-block;margin:0 0 16px;border:0;">
-      <h1 style="margin:0;color:#f6eeda;font-size:20px;font-weight:600;">${noAppointment ? t.purchaseTitle : t.title} ✓</h1>
+      <h1 style="margin:0;color:#f3ece2;font-size:20px;font-weight:600;">${noAppointment ? t.purchaseTitle : t.title} ✓</h1>
     </div>
     <div style="padding:28px 24px;">
       <p style="margin:0 0 20px;color:#1a1612;font-size:15px;">${t.hi} ${escapeHtml(clientName || '')}, ${noAppointment ? t.purchaseThanks : t.thanks}</p>
@@ -227,7 +227,7 @@ async function sendBookingConfirmationEmail({ clientEmail, clientName, clientPho
     <div style="background:#1a1612;padding:24px;text-align:center;">
       <p style="margin:0 0 10px;color:#ac977e;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;">${t.loyaltyTitle}</p>
       ${earnedLine}
-      ${loyaltyLine.replace(/<p>/, '<p style="margin:0 0 8px;color:#f6eeda;font-size:13px;">').replace('💶 ', '')}
+      ${loyaltyLine.replace(/<p>/, '<p style="margin:0 0 8px;color:#f3ece2;font-size:13px;">').replace('💶 ', '')}
       ${loyaltyConditionsHtml}
     </div>
   </div>`;
