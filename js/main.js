@@ -52,6 +52,21 @@ function toggleSvc(id) {
   }
 }
 
+// Si se llega con un enlace directo a un servicio (servicios.html#laser: los
+// azulejos de la portada, el catálogo, los emails), se abre ya desplegado.
+function openSvcFromHash() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  const svc = id && document.getElementById(id);
+  if (!svc || !svc.classList.contains('svc')) return;
+  const head = svc.querySelector('.svc-head');
+  if (head && !head.classList.contains('open')) toggleSvc(head.id.slice(1));
+  requestAnimationFrame(() => {
+    window.scrollTo({ top: svc.getBoundingClientRect().top + window.scrollY - 110 });
+  });
+}
+window.addEventListener('hashchange', openSvcFromHash);
+window.addEventListener('load', openSvcFromHash);
+
 // ── Aviso a Google Analytics cada vez que alguien pulsa un enlace de
 // contacto directo (WhatsApp, teléfono o email) en cualquier página — así
 // se puede ver en Analytics cuántas visitas acaban "contactando" de verdad,
