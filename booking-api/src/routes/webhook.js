@@ -8,6 +8,7 @@ const { accountingCategoryFor } = require('../config/accountingCategories');
 const { normalizePhone, normalizeEmail } = require('../lib/clientId');
 const { earnLoyalty } = require('../lib/loyaltyEarn');
 const { sendEmail } = require('../lib/email');
+const { catalogueBlockFor } = require('../lib/emailCatalogue');
 const { generateGiftCardBuffer } = require('../lib/giftCard');
 const { withLock } = require('../lib/asyncLock');
 const { googleCalendarLink } = require('../lib/calendarLink');
@@ -222,6 +223,7 @@ async function sendBookingConfirmationEmail({ clientEmail, clientName, clientPho
       ${calendarUrl ? `<div style="text-align:center;margin:0 0 20px;"><a href="${calendarUrl}" style="color:#ac977e;text-decoration:underline;font-size:12.5px;">${t.addToCalendar}</a></div>` : ''}
       ${noAppointment ? '' : `<p style="text-align:center;color:#8a8178;font-size:12px;margin:0;">${t.cancelNote}</p>`}
     </div>
+    ${await catalogueBlockFor(clientEmail, lang)}
     <div style="background:#1a1612;padding:24px;text-align:center;">
       <p style="margin:0 0 10px;color:#ac977e;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;">${t.loyaltyTitle}</p>
       ${earnedLine}

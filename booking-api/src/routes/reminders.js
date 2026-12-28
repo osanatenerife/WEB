@@ -1,6 +1,7 @@
 const express = require('express');
 const { getAllBookings, updateBookingRow } = require('../lib/sheets');
 const { sendEmail } = require('../lib/email');
+const { catalogueBlockFor } = require('../lib/emailCatalogue');
 const { sendWhatsAppTemplate } = require('../lib/whatsapp');
 const { localToISO } = require('../lib/timezone');
 const hours = require('../config/hours');
@@ -22,6 +23,12 @@ const WINDOW_MAX_HOURS = 60;
 function appointmentDateTime(booking) {
   const time = booking.time.length === 5 ? booking.time : `${booking.time}:00`;
   return new Date(localToISO(booking.date, time, hours.timezone));
+}
+
+function escapeHtml(str) {
+  return String(str || '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
 }
 
 function round2(n) {
@@ -107,65 +114,73 @@ async function retryMissingConfirmations(all, now) {
   return { checked: dueGroups.length, retried, errors };
 }
 
+// Mismo límite que FREE_CANCEL_HOURS en myBookings.js.
+const FREE_CANCEL_HOURS = 48;
+
 const EMAIL_STRINGS = {
   es: {
     subject: 'Recordatorio: tu próxima cita en Osana',
-    greeting: (name) => `Hola ${name || ''},`.trim(),
-    body: (group, dateLabel) => {
-      const pending = pendingBalanceFor(group);
-      return `
-      <p>Te recordamos tu cita en <strong>Osana</strong>:</p>
-      <p>
-        📅 <strong>${dateLabel}</strong> a las <strong>${group[0].time}</strong><br>
-        💆 ${serviceNamesFor(group)}<br>
-        👤 Con ${group[0].employeeName}
-      </p>
-      <p>💶 Importe pendiente de pago en el centro: <strong>${pending}</strong></p>
-      <p>📍 Calle Manuel Bello Ramos, 56, Adeje (Tenerife Sur)</p>
-      <p>¿Necesitas cancelar o cambiar la hora? Entra a <a href="https://osana.es/mis-reservas.html">osana.es/mis-reservas.html</a>. Recuerda que si cancelas con menos de 48h de antelación, el importe pagado no se reembolsa.</p>
-      <p>¡Te esperamos!<br>Osana</p>
-    `;
-    },
+    locale: 'es-ES',
+    title: (name, weekday) => (name ? `${name}, nos vemos el ${weekday}.` : `Nos vemos el ${weekday}.`),
+    when: (day, time) => `${day}, a las ${time}`,
+    withWho: (service, who) => (who ? `${service}, con ${who}` : service),
+    manageUrl: 'https://osana.es/mis-reservas.html',
+    manageBtn: 'Cambiar o cancelar mi cita',
+    freeUntil: (limit) => `Puedes cancelar sin coste hasta el ${limit}.`,
+    late: 'Faltan menos de 48 horas: si cancelas ahora, el importe pagado no se reembolsa.',
+    pending: 'Pendiente de pago en el centro',
   },
   en: {
     subject: 'Reminder: your upcoming Osana appointment',
-    greeting: (name) => `Hi ${name || ''},`.trim(),
-    body: (group, dateLabel) => {
-      const pending = pendingBalanceFor(group);
-      return `
-      <p>This is a reminder of your appointment at <strong>Osana</strong>:</p>
-      <p>
-        📅 <strong>${dateLabel}</strong> at <strong>${group[0].time}</strong><br>
-        💆 ${serviceNamesFor(group)}<br>
-        👤 With ${group[0].employeeName}
-      </p>
-      <p>💶 Amount pending at the centre: <strong>${pending}</strong></p>
-      <p>📍 Calle Manuel Bello Ramos, 56, Adeje (South Tenerife)</p>
-      <p>Need to cancel or change the time? Go to <a href="https://osana.es/en/mis-reservas.html">osana.es/en/mis-reservas.html</a>. Please note that if you cancel less than 48h in advance, the amount paid will not be refunded.</p>
-      <p>See you soon!<br>Osana</p>
-    `;
-    },
+    locale: 'en-GB',
+    title: (name, weekday) => (name ? `${name}, see you on ${weekday}.` : `See you on ${weekday}.`),
+    when: (day, time) => `${day}, at ${time}`,
+    withWho: (service, who) => (who ? `${service}, with ${who}` : service),
+    manageUrl: 'https://osana.es/en/mis-reservas.html',
+    manageBtn: 'Change or cancel my appointment',
+    freeUntil: (limit) => `You can cancel free of charge until ${limit}.`,
+    late: 'There are less than 48 hours to go: if you cancel now, the amount paid will not be refunded.',
+    pending: 'Amount pending at the centre',
   },
   it: {
     subject: 'Promemoria: il tuo prossimo appuntamento da Osana',
-    greeting: (name) => `Ciao ${name || ''},`.trim(),
-    body: (group, dateLabel) => {
-      const pending = pendingBalanceFor(group);
-      return `
-      <p>Ti ricordiamo il tuo appuntamento da <strong>Osana</strong>:</p>
-      <p>
-        📅 <strong>${dateLabel}</strong> alle <strong>${group[0].time}</strong><br>
-        💆 ${serviceNamesFor(group)}<br>
-        👤 Con ${group[0].employeeName}
-      </p>
-      <p>💶 Importo da saldare in centro: <strong>${pending}</strong></p>
-      <p>📍 Calle Manuel Bello Ramos, 56, Adeje (Tenerife Sud)</p>
-      <p>Devi cancellare o cambiare l'orario? Vai su <a href="https://osana.es/it/mis-reservas.html">osana.es/it/mis-reservas.html</a>. Ricorda che se cancelli con meno di 48h di anticipo, l'importo pagato non viene rimborsato.</p>
-      <p>A presto!<br>Osana</p>
-    `;
-    },
+    locale: 'it-IT',
+    title: (name, weekday) => (name ? `${name}, ci vediamo ${weekday}.` : `Ci vediamo ${weekday}.`),
+    when: (day, time) => `${day}, alle ${time}`,
+    withWho: (service, who) => (who ? `${service}, con ${who}` : service),
+    manageUrl: 'https://osana.es/it/mis-reservas.html',
+    manageBtn: 'Modifica o cancella il mio appuntamento',
+    freeUntil: (limit) => `Puoi cancellare gratuitamente fino a ${limit}.`,
+    late: "Mancano meno di 48 ore: se cancelli ora, l'importo pagato non viene rimborsato.",
+    pending: 'Importo da saldare in centro',
   },
 };
+
+// El recordatorio sale entre 60 y 36h antes, así que a veces llega cuando ya
+// ha pasado el límite de cancelación sin coste: se dice la fecha límite
+// exacta, o que ya ha pasado — nunca se promete algo que la web no cumplirá.
+function reminderHtml(group, lang, now, catalogue) {
+  const t = EMAIL_STRINGS[lang] || EMAIL_STRINGS.es;
+  const first = group[0];
+  const at = appointmentDateTime(first);
+  const fmt = (date, options) => date.toLocaleString(t.locale, { timeZone: hours.timezone, ...options });
+  const limit = new Date(at.getTime() - FREE_CANCEL_HOURS * 3600000);
+  const cancelLine = limit.getTime() > now
+    ? t.freeUntil(t.when(fmt(limit, { weekday: 'long', day: 'numeric', month: 'long' }), fmt(limit, { hour: '2-digit', minute: '2-digit', hour12: false })))
+    : t.late;
+  const firstName = escapeHtml(String(first.name || '').trim().split(/\s+/)[0]);
+
+  return `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;background:#ffffff;color:#2e1d1c;">
+    <div style="padding:32px 24px 30px;">
+      <img src="https://osana.es/images/logo-full-negro.png" alt="Osana" height="24" style="display:block;height:24px;width:auto;border:0;margin:0 0 26px;">
+      <h1 style="margin:0 0 12px;font-size:28px;line-height:1.2;font-weight:400;">${t.title(firstName, fmt(at, { weekday: 'long' }))}</h1>
+      <p style="margin:0 0 22px;font-size:17px;line-height:1.5;">${t.when(fmt(at, { day: 'numeric', month: 'long' }), escapeHtml(first.time))}<br>${escapeHtml(t.withWho(serviceNamesFor(group), first.employeeName))}</p>
+      <a href="${t.manageUrl}" style="display:inline-block;background:#2e191b;color:#ffffff;text-decoration:none;padding:14px 24px;font-size:15px;">${t.manageBtn}</a>
+      <p style="margin:20px 0 0;color:#6b5a50;font-size:14px;line-height:1.6;">${cancelLine}<br>${t.pending}: ${pendingBalanceFor(group)}<br>Calle Manuel Bello Ramos, 56, Adeje</p>
+    </div>
+    ${catalogue}
+  </div>`;
+}
 
 router.get('/send-reminders', async (req, res) => {
   const expected = process.env.REMINDER_CRON_SECRET;
@@ -217,7 +232,7 @@ router.get('/send-reminders', async (req, res) => {
         await sendEmail({
           to: first.email,
           subject: strings.subject,
-          html: `<p>${strings.greeting(first.name)}</p>${strings.body(group, dateLabel)}`,
+          html: reminderHtml(group, lang, now, await catalogueBlockFor(first.email, lang)),
         });
       } catch (emailErr) {
         emailOk = false;
