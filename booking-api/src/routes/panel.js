@@ -2781,7 +2781,7 @@ router.post('/panel/campaign-email', async (req, res) => {
           const bodyHtml = bodyPersonal.split(/\n{2,}/)
             .map((para) => `<p style="margin:0 0 14px;color:#1a1612;font-size:14.5px;">${escapeHtml(para).replace(/\n/g, '<br>')}</p>`)
             .join('');
-          const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;background:#f6eeda;">
+          const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;background:#f3ece2;">
             ${headerHtml}
             <div style="padding:28px 24px 8px;">${bodyHtml}${ctaHtml}</div>
             <div style="height:22px;"></div>
