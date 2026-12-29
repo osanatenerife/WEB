@@ -25,20 +25,12 @@ function colLetter(n) {
 // cuanto se escribe esa pestaña, para que un cambio recién hecho se vea
 // al momento sin esperar a que caduque solo.
 // ============================================================
+const { createReadCache } = require('./readCache');
+
 const READ_CACHE_TTL_MS = 25000;
-const readCache = new Map(); // key -> { data, expiresAt }
-
-async function cachedRead(key, fetchFn) {
-  const hit = readCache.get(key);
-  if (hit && hit.expiresAt > Date.now()) return hit.data;
-  const data = await fetchFn();
-  readCache.set(key, { data, expiresAt: Date.now() + READ_CACHE_TTL_MS });
-  return data;
-}
-
-function invalidateCache(key) {
-  readCache.delete(key);
-}
+const readCache = createReadCache(READ_CACHE_TTL_MS);
+const cachedRead = readCache.read;
+const invalidateCache = readCache.invalidate;
 
 // ============================================================
 // Registro de reservas en una Google Sheet — hace de "base de datos"
@@ -229,7 +221,7 @@ async function updateBookingRow(sheetRow, currentBooking, updates) {
     valueInputOption: 'RAW',
     requestBody: { values: [objectToRow(merged)] },
   });
-  invalidateCache('bookings');
+  readCache.patchRow('bookings', sheetRow, 'bookingId', rowToObject(objectToRow(merged)));
 }
 
 // ============================================================
@@ -574,7 +566,7 @@ async function updateSessionBonoRow(sheetRow, currentBono, updates) {
     valueInputOption: 'RAW',
     requestBody: { values: [sessionBonoObjectToRow(merged)] },
   });
-  invalidateCache('sessionBonos');
+  readCache.patchRow('sessionBonos', sheetRow, 'bonoId', sessionBonoRowToObject(sessionBonoObjectToRow(merged)));
 }
 
 // ============================================================

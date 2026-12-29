@@ -108,6 +108,11 @@ function appointmentDateTime(b) {
   return new Date(localToISO(b.date, time, hours.timezone));
 }
 
+// Fecha de hoy en el centro (no en UTC).
+function todayInCenter() {
+  return new Date().toLocaleDateString('sv-SE', { timeZone: hours.timezone });
+}
+
 // ── Buscar clienta por teléfono, email o nombre ──
 router.get('/panel/search', async (req, res) => {
   const q = String(req.query.q || '').trim();
@@ -207,12 +212,19 @@ router.get('/panel/search', async (req, res) => {
             remainderPaidHow2: b.remainderPaidHow2 || '',
             redeemedAmount: b.redeemedAmount !== undefined && b.redeemedAmount !== '' ? Number(b.redeemedAmount) : 0,
             depositPaidHow: b.depositPaidHow || '',
+            // Sin estos dos, el formulario de "Editar cita" se abría sin la
+            // 2ª forma de pago y al guardar la borraba.
+            depositAmount2: b.depositAmount2 !== undefined && b.depositAmount2 !== '' ? Number(b.depositAmount2) : 0,
+            depositPaidHow2: b.depositPaidHow2 || '',
             paymentType: b.paymentType,
             status: b.status,
             bonoId: b.bonoId || '',
             sessionNumber: b.sessionNumber || '',
             notes: b.notes || '',
             isPast: appointmentDateTime(b).getTime() <= Date.now(),
+            // Se puede cobrar y cerrar durante todo el día de la cita, no solo
+            // pasada su hora: hay clientas que vienen antes.
+            isDue: b.date <= todayInCenter(),
             extras: allExtras.filter((s) => s.bookingId === b.bookingId).map((s) => ({
               saleId: s.saleId, product: s.product, amount: Number(s.amount) || 0,
               paidHow: s.paidHow || '', category: s.category || 'venta',
@@ -721,7 +733,9 @@ router.post('/panel/edit-booking', async (req, res) => {
     // decide otra cosa distinta) — antes ese cambio se quedaba solo
     // registrado internamente y ella nunca se enteraba del nuevo importe.
     const serviceChanged = !!(serviceId || removeServiceId || addServiceId || swapServiceId);
-    const priceChanged = updates.price !== undefined;
+    // El panel manda siempre el precio, aunque no se haya tocado: solo cuenta
+    // si es distinto, o la clienta recibía este email en cada cierre.
+    const priceChanged = updates.price !== undefined && Number(updates.price) !== (Number(booking.price) || 0);
     if (booking.email && (serviceChanged || priceChanged)) {
       const finalServiceName = updates.serviceName || booking.serviceName;
       const finalPrice = updates.price !== undefined ? updates.price : booking.price;
@@ -1691,7 +1705,7 @@ router.post('/panel/close', async (req, res) => {
   // bonoPaydown es opcional — cuánto de este cobro corresponde a pagar el
   // pendiente de un bono (ver comentario junto a su uso más abajo).
   const {
-    bookingId, finalAmount, paidHow, remainderAmount2, paidHow2, redeemAmount, giftCode, bonoPaydown,
+    bookingId, finalAmount, paidHow, remainderAmount2, paidHow2, redeemAmount, giftCode, bonoPaydown, attendedToday,
   } = req.body || {};
   if (!bookingId) return res.status(400).json({ error: 'Falta el identificador de la cita.' });
   if (finalAmount !== undefined && finalAmount !== '' && !Number.isFinite(Number(finalAmount))) {
@@ -1710,6 +1724,15 @@ router.post('/panel/close', async (req, res) => {
 
     // Ya cerrada antes: no volver a acumular saldo por duplicado.
     const alreadyClosed = booking.finalAmount !== undefined && booking.finalAmount !== '';
+
+    // Cita de un día que aún no ha llegado: solo se cierra si se confirma que
+    // la clienta ha venido hoy (attendedToday), y entonces pasa a la fecha de
+    // hoy — "Comprobar cobros" y el informe cuentan el dinero por ese día.
+    const today = todayInCenter();
+    const movedToToday = !alreadyClosed && booking.date > today;
+    if (movedToToday && !attendedToday) {
+      return res.status(409).json({ error: `Esta cita es del ${booking.date}. Confirma que la clienta ha venido hoy para poder cerrarla.` });
+    }
 
     const onlinePaid = Number(booking.amountPaid) || 0;
     const total = finalAmount !== undefined && finalAmount !== '' ? Number(finalAmount) : onlinePaid;
@@ -1782,8 +1805,27 @@ router.post('/panel/close', async (req, res) => {
       remainderPaidHow: paidHow || '',
       remainderAmount2: part2 || '',
       remainderPaidHow2: part2 > 0 ? (paidHow2 || '') : '',
+      ...(movedToToday ? { date: today } : {}),
       ...(alreadyClosed ? {} : { redeemedAmount: redeemed || '' }),
     });
+
+    // Libera el hueco del día original. Si otro tratamiento de la visita sigue
+    // apuntado en ese día, el evento se queda y lo mueve el último en cerrarse.
+    if (movedToToday && booking.calendarId && booking.eventId) {
+      const othersStay = (await getAllBookings()).some((b) => b.bookingId !== booking.bookingId
+        && b.calendarId === booking.calendarId && b.eventId === booking.eventId
+        && b.status === 'confirmed' && b.date === booking.date);
+      if (!othersStay) {
+        try {
+          const startISO = localToISO(today, booking.time, hours.timezone);
+          await updateEvent(booking.calendarId, booking.eventId, {
+            start: { dateTime: startISO }, end: { dateTime: addMinutes(startISO, Number(booking.durationMinutes) || 60) },
+          });
+        } catch (calErr) {
+          console.error('No se pudo pasar a hoy el evento del calendario:', calErr.message);
+        }
+      }
+    }
 
     if (!alreadyClosed) {
       if (redeemed > 0) {
@@ -1855,7 +1897,9 @@ router.post('/panel/close', async (req, res) => {
       // hasta que esto se cerraba.
       const linkedExtras = (await getAllProductSales()).filter((s) => s.bookingId === booking.bookingId);
       for (const extra of linkedExtras) {
-        const extraPaidHow = extra.paidHow || effectivePaidHow;
+        // La forma elegida al cerrar, aunque del tratamiento no quede resto: con
+        // effectivePaidHow, un extra en efectivo salía como tarjeta.
+        const extraPaidHow = extra.paidHow || paidHow || effectivePaidHow;
         if (!extra.paidHow) await updateProductSaleRow(extra._sheetRow, extra, { paidHow: extraPaidHow });
         await earnLoyalty({
           booking: { phone: booking.phone, email: booking.email, name: booking.name, bookingId: booking.bookingId, serviceName: extra.product },
@@ -2354,12 +2398,16 @@ router.post('/panel/no-show', async (req, res) => {
 // reembolso en Stripe si la cita se había pagado de verdad online — eso
 // sigue haciéndose a mano desde el Dashboard de Stripe si hace falta.
 router.post('/panel/delete-booking', async (req, res) => {
-  const { bookingId, asMistake } = req.body || {};
+  // keepPayment: la clienta canceló tarde y no se le devuelve ni lo pagado ni
+  // la sesión del bono (mismo estado que si cancela ella fuera de plazo).
+  const { bookingId, asMistake, keepPayment } = req.body || {};
   if (!bookingId) return res.status(400).json({ error: 'Falta el identificador de la cita.' });
   try {
+    // Con bloqueo, como el cierre: un doble clic devolvía dos sesiones al bono.
+    return await withLock(`booking:${bookingId}`, async () => {
     const booking = await findBookingById(bookingId);
     if (!booking) return res.status(404).json({ error: 'No se ha encontrado esa cita.' });
-    if (booking.status === 'cancelled_refunded') {
+    if (booking.status === 'cancelled_refunded' || booking.deletedAsMistake === '1' || (booking.status === 'cancelled_no_refund' && !asMistake)) {
       return res.json({ ok: true, alreadyDeleted: true });
     }
 
@@ -2379,12 +2427,12 @@ router.post('/panel/delete-booking', async (req, res) => {
 
     const deletedNote = asMistake
       ? `Eliminada del todo desde el panel el ${new Date().toISOString().slice(0, 10)} — se registró por error.`
-      : `Eliminada manualmente desde el panel el ${new Date().toISOString().slice(0, 10)}.`;
+      : `Cancelada desde el panel el ${new Date().toISOString().slice(0, 10)}${keepPayment ? ', sin devolución' : ''}.`;
     // Si ya estaba "cancelled_no_refund" (la clienta canceló tarde y se
     // quedó el importe), no lo reetiquetamos como "reembolsada" — eso
     // borraría ese ingreso real del informe trimestral, que solo excluye
     // las citas marcadas como reembolsadas de verdad.
-    const newStatus = booking.status === 'cancelled_no_refund' ? booking.status : 'cancelled_refunded';
+    const newStatus = booking.status === 'cancelled_no_refund' || keepPayment ? 'cancelled_no_refund' : 'cancelled_refunded';
     await updateBookingRow(booking._sheetRow, booking, {
       status: newStatus,
       notes: booking.notes ? `${booking.notes}\n${deletedNote}` : deletedNote,
@@ -2409,7 +2457,8 @@ router.post('/panel/delete-booking', async (req, res) => {
     // que no debería contar como usada. Las demás citas de la misma visita
     // (si comparten el mismo hueco de calendario) no se tocan para nada.
     let restoredBono = null;
-    if (booking.bonoId) {
+    // Una falta perdonada ya devolvió la sesión en su momento.
+    if (booking.bonoId && !keepPayment && booking.noShowForgiven !== '1') {
       const bono = await findSessionBonoById(booking.bonoId);
       if (bono) {
         const sessionsUsed = Math.max(0, (Number(bono.sessionsUsed) || 0) - 1);
@@ -2420,6 +2469,7 @@ router.post('/panel/delete-booking', async (req, res) => {
     }
 
     res.json({ ok: true, restoredBono: restoredBono || undefined });
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'No se pudo eliminar la cita.' });
@@ -2852,7 +2902,13 @@ router.get('/panel/calendar', async (req, res) => {
   const date = String(req.query.date || '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'Fecha no válida.' });
   try {
-    const all = await getAllBookings();
+    const [all, sales, movements, bonos] = await Promise.all([
+      getAllBookings(), getAllProductSales(), getAllLoyaltyMovements(), getAllSessionBonos(),
+    ]);
+    const balanceFor = (phone) => {
+      const phoneN = normalizePhone(phone);
+      return phoneN ? computeLoyaltyBalance(movements.filter((m) => m.phoneNormalized === phoneN)) : 0;
+    };
     const bookings = all
       .filter((b) => b.date === date && b.deletedAsMistake !== '1' && !/cancel/i.test(b.status || ''))
       .map((b) => ({
@@ -2860,9 +2916,14 @@ router.get('/panel/calendar', async (req, res) => {
         employeeId: b.employeeId, employeeName: b.employeeName, time: b.time,
         durationMinutes: Number(b.durationMinutes) || 30, status: b.status,
         price: b.price, amountPaid: b.amountPaid, finalAmount: b.finalAmount,
-        notes: b.notes, sessionNumber: b.sessionNumber,
+        notes: b.notes, sessionNumber: b.sessionNumber, bonoId: b.bonoId || '',
+        eventKey: b.eventId ? `${b.calendarId}|${b.eventId}` : b.bookingId,
+        bonoPending: b.bonoId ? Number((bonos.find((x) => x.bonoId === b.bonoId) || {}).remainingAmount) || 0 : 0,
+        loyaltyBalance: balanceFor(b.phone),
+        extras: sales.filter((x) => x.bookingId === b.bookingId)
+          .map((x) => ({ product: x.product, amount: Number(x.amount) || 0, paidHow: x.paidHow || '' })),
       }));
-    res.json({ date, bookings });
+    res.json({ date, today: todayInCenter(), bookings });
   } catch (err) {
     console.error('Error en /panel/calendar:', err);
     res.status(500).json({ error: 'No se pudo cargar el calendario.' });
@@ -3036,7 +3097,7 @@ router.get('/panel/payments-log', async (req, res) => {
     const inRange = (d) => d >= from && d <= to;
 
     const closedBookings = bookings
-      .filter((b) => inRange(b.date) && b.finalAmount !== undefined && b.finalAmount !== '')
+      .filter((b) => b.status !== 'cancelled_refunded' && inRange(b.date) && b.finalAmount !== undefined && b.finalAmount !== '')
       .map((b) => {
         const onlinePaid = Number(b.amountPaid) || 0;
         const finalAmount = Number(b.finalAmount) || 0;
@@ -3075,7 +3136,7 @@ router.get('/panel/payments-log', async (req, res) => {
     // createdAt no es un cobro real de ese día y se usa la fecha de la
     // propia cita.
     const advanceDeposits = bookings
-      .filter((b) => b.depositPaidHow && Number(b.amountPaid) > 0 && b.createdAt)
+      .filter((b) => b.status !== 'cancelled_refunded' && b.depositPaidHow && Number(b.amountPaid) > 0 && b.createdAt)
       .map((b) => {
         const createdDate = String(b.createdAt).slice(0, 10);
         const loggedAfterTheFact = b.date && b.date < createdDate;
@@ -3084,6 +3145,7 @@ router.get('/panel/payments-log', async (req, res) => {
         return {
           bookingId: b.bookingId, date: depositDate, name: b.name, phone: b.phone,
           serviceName: b.serviceName, amount: Number(b.amountPaid) || 0, paidHow: b.depositPaidHow,
+          amount2: Number(b.depositAmount2) || 0, paidHow2: b.depositPaidHow2 || '',
           apptDate: b.date, apptTime: b.time,
         };
       })
@@ -3114,7 +3176,10 @@ router.get('/panel/payments-log', async (req, res) => {
       addTotal(b.remainderPaidHow, part1);
       addTotal(b.remainderPaidHow2, b.remainderAmount2);
     });
-    advanceDeposits.forEach((d) => addTotal(d.paidHow, d.amount));
+    advanceDeposits.forEach((d) => {
+      addTotal(d.paidHow, round2(d.amount - d.amount2));
+      addTotal(d.paidHow2, d.amount2);
+    });
     extraLines.forEach((e) => addTotal(e.paidHow, e.amount));
 
     // Citas del rango que ya han pasado pero siguen sin cerrar: no entran en

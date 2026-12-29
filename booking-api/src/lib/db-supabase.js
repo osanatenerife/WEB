@@ -26,20 +26,12 @@ const { TABLES, snake } = require('./db-schema');
 const PAGE_SIZE = 1000; // máximo por petición que devuelve Supabase por defecto
 
 // ---------- Caché (idéntica a sheets.js) ----------
+const { createReadCache } = require('./readCache');
+
 const READ_CACHE_TTL_MS = 25000;
-const readCache = new Map();
-
-async function cachedRead(key, fetchFn) {
-  const hit = readCache.get(key);
-  if (hit && hit.expiresAt > Date.now()) return hit.data;
-  const data = await fetchFn();
-  readCache.set(key, { data, expiresAt: Date.now() + READ_CACHE_TTL_MS });
-  return data;
-}
-
-function invalidateCache(key) {
-  readCache.delete(key);
-}
+const readCache = createReadCache(READ_CACHE_TTL_MS);
+const cachedRead = readCache.read;
+const invalidateCache = readCache.invalidate;
 
 // ---------- Conexión ----------
 function config() {

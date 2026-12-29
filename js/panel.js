@@ -128,17 +128,34 @@
 
   if (panelKey) showApp(); else showLogin();
 
+  // Fecha de hoy en el centro (toISOString daría la de UTC).
+  function todayISO() {
+    return new Date().toLocaleDateString('sv-SE', { timeZone: 'Atlantic/Canary' });
+  }
+
   // ── Búsqueda ──
+  let searchSeq = 0;
+  let shownQuery = '';
+  // Cita empezada desde un hueco del calendario (día, hora y profesional), a
+  // la espera de que se elija la clienta.
+  let pendingVisit = null;
   async function doSearch() {
+    const seq = ++searchSeq;
     const q = els.searchInput.value.trim();
     els.searchError.style.display = 'none';
     els.searchStatus.style.display = 'none';
-    els.results.innerHTML = '';
+    // Al recargar la MISMA ficha tras guardar algo, se deja a la vista hasta
+    // tener los datos nuevos, para no perder el sitio por el que se iba.
+    if (q !== shownQuery) els.results.innerHTML = '';
     if (!q) return;
+    els.results.classList.add('is-loading');
     els.searchStatus.textContent = 'Buscando…';
     els.searchStatus.style.display = 'block';
     try {
       const data = await panelFetch(`/panel/search?q=${encodeURIComponent(q)}`);
+      if (seq !== searchSeq) return; // ya hay otra búsqueda más nueva
+      shownQuery = q;
+      els.results.innerHTML = '';
       els.searchStatus.style.display = 'none';
       if (!data.clients || !data.clients.length) {
         els.searchStatus.textContent = 'No se han encontrado citas con esos datos.';
@@ -146,11 +163,17 @@
         return;
       }
       data.clients.forEach(renderClient);
+      if (pendingVisit && data.clients.length === 1) {
+        const visitBtn = els.results.querySelector('.panel-visitbuilder-toggle');
+        if (visitBtn) visitBtn.click();
+      }
     } catch (e) {
-      if (e.message === 'unauthorized') return;
+      if (e.message === 'unauthorized' || seq !== searchSeq) return;
       els.searchStatus.style.display = 'none';
       els.searchError.textContent = e.message;
       els.searchError.style.display = 'block';
+    } finally {
+      if (seq === searchSeq) els.results.classList.remove('is-loading');
     }
   }
   els.searchBtn.addEventListener('click', doSearch);
@@ -220,7 +243,7 @@
   els.debugavailToggle.addEventListener('click', async () => {
     if (els.debugavailSlot.innerHTML) { els.debugavailSlot.innerHTML = ''; return; }
     const employees = await loadAllEmployeesOnce();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayISO();
     els.debugavailSlot.innerHTML = `
       <div class="panel-new-appt">
         <div class="panel-label">Depurar huecos de un día</div>
@@ -280,7 +303,7 @@
   // caja/Bizum/tarjeta sin tener que abrir clienta por clienta. ──
   els.paymentsToggle.addEventListener('click', () => {
     if (els.paymentsSlot.innerHTML) { els.paymentsSlot.innerHTML = ''; return; }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayISO();
     els.paymentsSlot.innerHTML = `
       <div class="panel-new-appt">
         <div class="panel-label">Comprobar cobros (cuadre de caja)</div>
@@ -408,7 +431,7 @@
               <div class="line-item-main"><div class="line-item-name">${escapeHtml(d.name)} <span class="line-item-meta">${d.date} · seña de la cita del ${d.apptDate} ${d.apptTime} · ${escapeHtml(d.serviceName)}</span></div></div>
               <div class="line-item-price">${d.amount.toFixed(2)} €</div>
             </div>
-            <div class="line-item-meta" style="padding:0 0 8px;">Pagado con: ${d.paidHow}</div>
+            <div class="line-item-meta" style="padding:0 0 8px;">Pagado con: ${escapeHtml(d.paidHow)}${d.amount2 > 0 ? ` ${(d.amount - d.amount2).toFixed(2)} € + ${escapeHtml(d.paidHow2)} ${d.amount2.toFixed(2)} €` : ''}</div>
           </div>`).join('') || '<p class="panel-status">Sin señas cobradas en persona en este rango.</p>';
 
         resultEl.innerHTML = `
@@ -811,7 +834,7 @@
   // "Editar cita → Añadir extra" en vez de esto.
   els.saleToggle.addEventListener('click', () => {
     if (els.saleSlot.innerHTML) { els.saleSlot.innerHTML = ''; return; }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayISO();
     els.saleSlot.innerHTML = `
       <div class="panel-new-appt">
         <div class="panel-label">Registrar venta de producto</div>
@@ -1332,7 +1355,7 @@
     // agrupan igual que en "Todas las citas" (fecha+hora+profesional) para
     // que una visita de varios tratamientos salga en una sola fila con un
     // único "Cerrar y cobrar", no uno por tratamiento.
-    const unclosedToday = client.bookings.filter((b) => b.status === 'confirmed' && b.isPast
+    const unclosedToday = client.bookings.filter((b) => b.status === 'confirmed' && b.isDue
       && (b.finalAmount === null || b.finalAmount === undefined));
     const unclosedGroups = groupApptsForRender(unclosedToday);
     const unclosedHtml = unclosedToday.length ? `
@@ -1487,8 +1510,11 @@
 
     wrap.querySelector('.panel-visitbuilder-toggle').addEventListener('click', () => {
       const vbSlot = wrap.querySelector('.panel-visitbuilder-slot');
-      if (vbSlot.innerHTML) { vbSlot.innerHTML = ''; return; }
-      renderVisitBuilder(vbSlot, client);
+      if (vbSlot.innerHTML && !pendingVisit) { vbSlot.innerHTML = ''; return; }
+      const prefill = pendingVisit;
+      pendingVisit = null;
+      renderVisitBuilder(vbSlot, client, prefill);
+      if (prefill) vbSlot.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
     const bonosContainer = wrap.querySelector('.panel-bonos');
@@ -1602,7 +1628,7 @@
       // esto lo ya escrito (p.ej. el nombre de una clienta nueva) se
       // perdía en cada cambio.
       ncName: '', ncPhone: '', ncEmail: '', ncBirthdate: '',
-      employeeId: (prefill && prefill.employeeId) || '', date: '', time: '',
+      employeeId: (prefill && prefill.employeeId) || '', date: (prefill && prefill.date) || '', time: (prefill && prefill.time) || '',
       // Duración del hueco que se va a reservar — vacío significa "usar la
       // estándar del catálogo"; si se rellena, sustituye a esa (puede ser
       // menor, p.ej. la clienta sabe que le da tiempo de sobra).
@@ -1788,7 +1814,7 @@
             <div class="panel-field"><label>Ya pagado de lo suelto (€)</label><input type="number" step="0.01" class="vb-paid" value="0"></div>
             ` : ''}
             <div class="panel-field"><label>Pagado con</label><select class="vb-paidhow"><option value="tarjeta">Tarjeta</option><option value="efectivo">Efectivo</option><option value="bizum">Bizum</option></select></div>
-            <div class="panel-field"><label>Fecha del pago</label><input type="date" class="vb-payment-date" value="${new Date().toISOString().slice(0, 10)}"></div>
+            <div class="panel-field"><label>Fecha del pago</label><input type="date" class="vb-payment-date" value="${todayISO()}"></div>
           </div>
           <p class="panel-status" style="margin:-6px 0 10px;font-size:11.5px;">Pon la fecha en la que se cobró de verdad — normalmente hoy, pero cámbiala si estás registrando con retraso un pago que se hizo otro día.</p>
           <label class="panel-split-toggle"><input type="checkbox" class="vb-split"> Esto se pagó dividido en dos formas de pago</label>
@@ -2139,6 +2165,7 @@
               // En vez de dejarla ahí con un mensaje suelto, se pasa
               // directamente a "Clienta existente" con su ficha ya
               // cargada — es la misma clienta a partir de ahora.
+              slot.innerHTML = ''; // para que "+ Clienta nueva" vuelva a abrir el formulario
               els.searchInput.value = ncPhone;
               setClientMode('existing');
               doSearch();
@@ -2289,7 +2316,7 @@
   function toggleClientProductSale(clientEl, client) {
     const slot = clientEl.querySelector('.panel-clientsale-slot');
     if (slot.innerHTML) { slot.innerHTML = ''; return; }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayISO();
     slot.innerHTML = `
       <div class="panel-new-appt">
         <div class="panel-label">Vender producto a ${escapeHtml(client.name) || 'esta clienta'}</div>
@@ -2688,6 +2715,22 @@
     return Array.from(byKey.values());
   }
 
+  // Cobra una visita de uno o varios tratamientos con UN total. El total va en
+  // la primera línea, menos lo que las demás ya tuvieran pagado: esa parte se
+  // queda en su propia línea. Antes se les ponía 0 € y su seña se volvía a
+  // contar como cobrada en el centro.
+  async function closeVisit(items, { total, paidHow, amount2, paidHow2, redeemAmount, attendedToday }) {
+    const open = items.filter((x) => x.finalAmount === null || x.finalAmount === undefined || x.finalAmount === '');
+    const list = open.length ? open : items;
+    const primary = list.find((x) => !x.bonoId) || list[0];
+    const rest = list.filter((x) => x !== primary);
+    const paidInRest = rest.reduce((sum, x) => sum + (Number(x.amountPaid) || 0), 0);
+    const primaryTotal = Math.max(0, Math.round(((Number(total) || 0) - paidInRest) * 100) / 100);
+    const send = (body) => panelFetch('/panel/close', { method: 'POST', body: JSON.stringify({ paidHow, attendedToday: attendedToday || undefined, ...body }) });
+    await send({ bookingId: primary.bookingId, finalAmount: primaryTotal, remainderAmount2: amount2 || 0, paidHow2: paidHow2 || '', redeemAmount: redeemAmount || 0 });
+    for (const x of rest) await send({ bookingId: x.bookingId, finalAmount: Number(x.amountPaid) || 0 });
+  }
+
   function pagLineBadge(x) {
     if (x.finalAmount !== null && x.finalAmount !== undefined) return `✓ Cobrado ${Number(x.finalAmount).toFixed(2)} €`;
     if (!x.bonoId && x.price === '0' && Number(x.amountPaid) === 0) return 'Incluido en otra línea';
@@ -2732,13 +2775,12 @@
         <div><span class="panel-pill panel-pill-ok"><span class="dot"></span>Confirmada</span></div>
       </div>
       <div class="panel-appt-group-list">${linesHtml}</div>
-      ${!first.isPast ? '<p class="panel-status" style="margin:6px 0 0;">Esta visita todavía no ha pasado — "Cobrar / Cerrar" (dar el resto por cobrado) aparecerá el día de la cita. Para corregir un precio antes de esa fecha, usa "✎ Editar tratamiento" → "Guardar cambios" en la línea que corresponda.</p>' : ''}
       <div class="panel-appt-group-summary"></div>
       <div class="panel-appt-actions panel-appt-group-actions">
         <button type="button" class="panel-btn panel-btn-ghost panel-btn-sm pag-professional-btn">👤 Profesional</button>
         <button type="button" class="panel-btn panel-btn-ghost panel-btn-sm pag-reschedule-btn">Reprogramar</button>
         <button type="button" class="panel-btn panel-btn-ghost panel-btn-sm pag-duration-btn">⏱ Ampliar/recortar tiempo</button>
-        ${first.isPast ? '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm pag-close-btn">💶 Cobrar / Cerrar</button>' : ''}
+        <button type="button" class="panel-btn ${first.isDue ? 'panel-btn-primary' : 'panel-btn-ghost'} panel-btn-sm pag-close-btn">💶 ${first.isDue ? 'Cobrar / Cerrar' : 'Ha venido hoy: cobrar'}</button>
         <button type="button" class="panel-btn panel-btn-warn panel-btn-sm pag-noshow-btn">Marcar como no-show</button>
         <button type="button" class="panel-btn panel-btn-noshow panel-btn-sm pag-delete-btn">🗑 Eliminar seleccionados</button>
       </div>
@@ -2999,11 +3041,7 @@
           const paidHow = slot.querySelector('.pag-close-paidhow').value;
           const remainderAmount2 = pagSplitToggle.checked ? slot.querySelector('.pag-close-amount2').value : 0;
           const paidHow2 = pagSplitToggle.checked ? slot.querySelector('.pag-close-paidhow2').value : '';
-          const [primary, ...rest] = freshItems;
-          await panelFetch('/panel/close', { method: 'POST', body: JSON.stringify({ bookingId: primary.bookingId, finalAmount: totalInput.value, paidHow, remainderAmount2, paidHow2 }) });
-          for (const x of rest) {
-            await panelFetch('/panel/close', { method: 'POST', body: JSON.stringify({ bookingId: x.bookingId, finalAmount: 0, paidHow }) });
-          }
+          await closeVisit(freshItems, { total: totalInput.value, paidHow, amount2: remainderAmount2, paidHow2, attendedToday: !first.isDue });
           doSearch();
         } catch (e) {
           errorEl.textContent = e.message;
@@ -3109,7 +3147,7 @@
         ${b.status !== 'cancelled_refunded' ? '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm panel-editbooking-toggle">✎ Editar cita</button>' : ''}
         ${b.status === 'confirmed' ? '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm panel-reschedule-toggle">Reprogramar</button>' : ''}
         ${b.status === 'confirmed' && !b.bonoId && client ? '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm panel-booknext-toggle">🔁 Agendar próxima sesión</button>' : ''}
-        ${b.status === 'confirmed' && !b.isPast ? '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm panel-extend-toggle">⏱ Ampliar tiempo</button>' : ''}
+        ${b.status === 'confirmed' && (!b.isPast || b.isDue && b.date === todayISO()) ? '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm panel-extend-toggle">⏱ Ampliar tiempo</button>' : ''}
         ${b.status === 'confirmed' ? '<button type="button" class="panel-btn panel-btn-warn panel-btn-sm panel-noshow-btn">Marcar como no-show</button>' : ''}
         ${b.status !== 'cancelled_refunded' ? `<button type="button" class="panel-btn panel-btn-noshow panel-btn-sm panel-delete-btn">${b.bonoId ? '🗑 Eliminar (devuelve la sesión)' : '🗑 Eliminar'}</button>` : ''}
       </div>
@@ -3261,15 +3299,11 @@
     const extras = Array.isArray(b.extras) ? b.extras : [];
     const unresolvedExtrasTotal = extras.filter((e) => !e.paidHow).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
     const balance = client && Number(client.loyaltyBalance) || 0;
-    // Normalmente solo se cierra una cita después de que pase (isPast) — pero
-    // si ya se ha cobrado algo por adelantado en persona (p.ej. clienta que
-    // paga en el centro una cita para más adelante), tiene que poderse
-    // cerrar desde ya, sin esperar a esa fecha.
-    // Solo se puede "cerrar" (dar el resto por cobrado) si la cita ya pasó
-    // de verdad — tener una seña pagada NO la hace cerrable, o se marcaría
-    // como cobrado en el centro un resto que la clienta todavía no ha
-    // pagado (una cita futura con seña).
-    const isClosable = b.status === 'confirmed' && b.isPast;
+    // Se cierra desde el mismo día de la cita, aunque la clienta venga antes de
+    // su hora. Si es de otro día, el cobro queda detrás de un botón aparte: una
+    // cita futura con seña no debe marcarse como cobrada sin querer.
+    const isClosable = b.status === 'confirmed' && (b.isDue || b.finalAmount === null || b.finalAmount === undefined);
+    const isEarly = isClosable && !b.isDue;
 
     function bonoFormHtml(targetId, targetName) {
       return `
@@ -3458,8 +3492,10 @@
         <p class="panel-error" style="display:none;"></p>
         <p class="panel-status eb-status" style="display:none;"></p>
 
+        ${isEarly ? '<button type="button" class="panel-btn panel-btn-ghost panel-early-close" style="margin-top:16px;">La clienta ha venido hoy: cobrar y cerrar</button>' : ''}
         ${isClosable ? `
-        <div class="line-item-edit" style="margin-top:16px;">
+        <div class="line-item-edit pf-close-box" style="margin-top:16px;${isEarly ? 'display:none;' : ''}">
+          ${isEarly ? `<p class="panel-status" style="margin:0 0 10px;">Esta cita es del ${fmtDateDMY(b.date)}. Al cerrarla pasará a la fecha de hoy.</p>` : ''}
           <div class="panel-label" style="margin-bottom:8px;">Cerrar cita — importe total real</div>
           <p style="font-size:11px;color:var(--ink-faint);margin:0 0 10px;">Este botón guarda también el precio/pagado/profesional/notas de arriba a la vez — no hace falta pulsar "Guardar cambios" aparte.</p>
           <div class="panel-field-row">
@@ -3895,6 +3931,13 @@
     });
 
     // ── Cerrar cita (si procede) ──
+    const earlyBtn = slot.querySelector('.panel-early-close');
+    if (earlyBtn) {
+      earlyBtn.addEventListener('click', () => {
+        slot.querySelector('.pf-close-box').style.display = 'block';
+        earlyBtn.style.display = 'none';
+      });
+    }
     const closeBox = slot.querySelector('.panel-confirm-close');
     if (closeBox) {
       const amountInput = slot.querySelector('.pf-amount');
@@ -3988,6 +4031,7 @@
               redeemAmount: redeemInput ? redeemInput.value : 0,
               giftCode: giftCodeInput ? giftCodeInput.value.trim() : '',
               bonoPaydown: bonoPaydownInput ? bonoPaydownInput.value : 0,
+              attendedToday: isEarly || undefined,
             }),
           });
           doSearch();
@@ -4126,4 +4170,24 @@
       }
     });
   }
+
+  // Lo que usa el calendario (js/panel-shell.js).
+  window.OsanaPanel = {
+    fetch: panelFetch,
+    closeVisit,
+    todayISO,
+    refreshBadge: refreshAgendaBadge,
+    openClient(query, visit) {
+      pendingVisit = visit || null;
+      setClientMode('existing');
+      els.searchInput.value = query;
+      doSearch();
+    },
+    newClientVisit(visit) {
+      pendingVisit = null;
+      els.newclientSlot.innerHTML = '';
+      setClientMode('new');
+      if (visit) renderVisitBuilder(els.newclientSlot, null, visit);
+    },
+  };
 })();

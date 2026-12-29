@@ -209,3 +209,5 @@ body {
   .panel-appt-top { grid-template-columns: 1fr; }
   .panel-appt-group-actions { grid-template-columns: 1fr 1fr; }
 }
+
+#panel-results.is-loading { opacity: .55; pointer-events: none; }
