@@ -290,11 +290,8 @@
   }
   // El saldo de fidelidad no se puede canjear en promociones (ofertas
   // puntuales ya rebajadas, ver categoría "Promociones") — solo en
-  // tratamientos y packs a precio normal. Excepción: durante diciembre el
-  // saldo del año está a punto de caducar (ver IS_DECEMBER más abajo), así
-  // que también se deja canjear en promociones.
+  // tratamientos y packs a precio normal.
   function hasAnyPromo() {
-    if (IS_DECEMBER) return false;
     const promoLabel = t('promoCategory');
     if (state.service && state.service.category === promoLabel) return true;
     return state.extraServices.some((s) => s.category === promoLabel);

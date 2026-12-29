@@ -14,7 +14,7 @@ const { handleBookingPayment } = require('./webhook');
 const { withLock } = require('../lib/asyncLock');
 const crypto = require('crypto');
 const { getLoyaltyMovementsForPhone, getAllBookings, getAllSessionBonos } = require('../lib/sheets');
-const { computeLoyaltyBalance, minRedeemAmount, blocksLoyaltyRedeem, isDecemberGracePeriod } = require('../config/loyalty');
+const { computeLoyaltyBalance, minRedeemAmount, blocksLoyaltyRedeem } = require('../config/loyalty');
 const { normalizePhone } = require('../lib/clientId');
 
 const router = express.Router();
@@ -110,10 +110,7 @@ router.post('/checkout', async (req, res) => {
   const additionalServices = resolveExtraServices(parseExtraIds(extraServiceIds));
   // El saldo de fidelidad no se puede canjear en promociones (ofertas
   // puntuales ya rebajadas) — solo en tratamientos/packs a precio normal.
-  // Excepción: durante diciembre el saldo del año está a punto de caducar
-  // (ver isDecemberGracePeriod), así que también se deja canjear en
-  // promociones para que nadie se quede con saldo sin poder gastar.
-  if (!isDecemberGracePeriod() && redeemRequested > 0 && [service, ...additionalServices].some((s) => s.category === 'Promociones')) {
+  if (redeemRequested > 0 && [service, ...additionalServices].some((s) => s.category === 'Promociones')) {
     return res.status(400).json({ error: 'El canje de saldo de fidelidad no aplica a promociones.' });
   }
   // Tampoco en los tratamientos de Ana (masajes, drenaje linfático,
