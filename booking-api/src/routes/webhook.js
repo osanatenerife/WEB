@@ -99,14 +99,10 @@ const BOOKING_EMAIL_STRINGS = {
     pendingHelp: 'Resérvalas cuando quieras desde "Mis reservas" con tu teléfono y tu email: eliges el tratamiento, el día y la hora, sin volver a pagar. Tienes 12 meses para usarlas.',
     bookSessionsBtn: 'Reservar mis sesiones',
     conditions: [
-      'Se acumula un 4% de tus compras (tratamientos, bonos de sesiones o productos), un 6% si pagas en efectivo.',
-      'Importe mínimo de canje: 10 €.',
-      'Se canjea en tratamientos sueltos y en bonos de sesiones (no en productos ni en bonos regalo).',
-      'No se puede canjear en masajes, maderoterapia ni drenaje linfático, ni en promociones.',
-      'No se puede combinar con un código de descuento en la misma reserva.',
-      'El saldo generado caduca cada 31 de diciembre — la cuenta empieza de cero cada 1 de enero.',
-      'No es transferible entre clientas ni canjeable por dinero en efectivo — solo como descuento en un tratamiento o bono.',
+      'Canjéalo desde 10 € en tu próximo tratamiento, antes del 31 de diciembre.',
+      'No incluye masajes, maderoterapia, drenaje ni promociones.',
     ],
+    conditionsLink: 'Ver condiciones', conditionsUrl: 'https://osana.es/condiciones.html#fidelidad',
   },
   en: {
     manageUrl: 'https://osana.es/en/mis-reservas.html',
@@ -127,14 +123,10 @@ const BOOKING_EMAIL_STRINGS = {
     pendingHelp: 'Book them whenever you like from "My bookings" with your phone and email: choose the treatment, day and time, with nothing more to pay. You have 12 months to use them.',
     bookSessionsBtn: 'Book my sessions',
     conditions: [
-      'You earn 4% of your purchases (treatments, session packages or products), 6% if paid in cash.',
-      'Minimum redemption amount: €10.',
-      'Redeemable on single treatments and session packages (not on products or gift vouchers).',
-      "Can't be redeemed on massages, wood therapy, lymphatic drainage, or promotions.",
-      "Can't be combined with a discount code on the same booking.",
-      'Balance earned expires every December 31st — the count starts fresh each January 1st.',
-      'Not transferable between clients or redeemable for cash — only as a discount on a treatment or package.',
+      'Redeem it from €10 on your next treatment, before 31 December.',
+      'Not valid on massages, wood therapy, lymphatic drainage or promotions.',
     ],
+    conditionsLink: 'See conditions', conditionsUrl: 'https://osana.es/en/condiciones.html#fidelidad',
   },
   it: {
     manageUrl: 'https://osana.es/it/mis-reservas.html',
@@ -155,14 +147,10 @@ const BOOKING_EMAIL_STRINGS = {
     pendingHelp: 'Prenotale quando vuoi da "Le mie prenotazioni" con il tuo telefono e la tua email: scegli il trattamento, il giorno e l\'ora, senza pagare di nuovo. Hai 12 mesi per usarle.',
     bookSessionsBtn: 'Prenota le mie sedute',
     conditions: [
-      'Accumuli il 4% dei tuoi acquisti (trattamenti, pacchetti di sedute o prodotti), il 6% se paghi in contanti.',
-      'Importo minimo di utilizzo: 10 €.',
-      'Utilizzabile su trattamenti singoli e pacchetti di sedute (non su prodotti o buoni regalo).',
-      'Non utilizzabile su massaggi, maderoterapia, drenaggio linfatico o promozioni.',
-      'Non è combinabile con un codice sconto nella stessa prenotazione.',
-      'Il credito accumulato scade ogni 31 dicembre — il conteggio riparte da zero ogni 1° gennaio.',
-      'Non è trasferibile tra clienti né convertibile in denaro — solo come sconto su un trattamento o pacchetto.',
+      'Usalo da 10 € sul tuo prossimo trattamento, entro il 31 dicembre.',
+      'Non valido su massaggi, maderoterapia, drenaggio e promozioni.',
     ],
+    conditionsLink: 'Vedi condizioni', conditionsUrl: 'https://osana.es/it/condiciones.html#fidelidad',
   },
 };
 
@@ -202,7 +190,7 @@ async function sendBookingConfirmationEmail({ clientEmail, clientName, clientPho
 
   const earnedLine = estimatedEarnLine(primaryServiceId, paid, lang);
   const loyaltyLine = await loyaltyBalanceLine(clientPhone, lang);
-  const loyaltyConditionsHtml = `<ul style="margin:10px 0 0;padding:0 0 0 16px;text-align:left;color:#cbbfae;font-size:11px;line-height:1.7;">${t.conditions.map((c) => `<li>${c}</li>`).join('')}</ul>`;
+  const loyaltyConditionsHtml = `<p style="margin:10px 0 0;color:#cbbfae;font-size:13px;line-height:1.6;">${t.conditions.join('<br>')}<br><a href="${t.conditionsUrl}" style="color:#cbbfae;">${t.conditionsLink}</a></p>`;
 
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;background:#f3ece2;">
     <div style="background:#1a1612;padding:30px 24px 26px;text-align:center;">
