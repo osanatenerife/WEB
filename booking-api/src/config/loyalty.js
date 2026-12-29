@@ -57,21 +57,26 @@ function blocksLoyaltyRedeem(service) {
   return !!service && (service.category === NO_REDEEM_CATEGORY || NO_REDEEM_IDS.includes(service.id));
 }
 
-// El saldo ganado ('earn') caduca cada 31 de diciembre — la cuenta empieza
-// de cero cada 1 de enero. Lo canjeado ('redeem') se resta siempre, sin
-// caducidad (ya salió de la cuenta cuando se usó) — igual que una
-// reversión ('reversal', cuando se elimina/reembolsa una cita que ya había
-// generado saldo: ver reverseLoyaltyForBooking en lib/loyaltyEarn.js).
+// El saldo es de cada año natural: el 1 de enero la cuenta empieza de cero.
+// Por eso solo cuentan los movimientos de este año, también los canjes: lo
+// canjeado en 2026 salió del saldo de 2026 y no puede restarse del de 2027.
+// Una reversión ('reversal', cita devuelta) solo resta si el saldo que
+// deshace se ganó este año; si era del anterior, ese saldo ya caducó.
 function computeLoyaltyBalance(movements) {
   const cutoff = new Date(new Date().getFullYear(), 0, 1); // 1 de enero del año actual
+  const all = movements || [];
+  const isThisYear = (m) => new Date(m.date) >= cutoff;
+  const earnedBefore = new Set(
+    all.filter((m) => m.type === 'earn' && m.bookingId && !isThisYear(m)).map((m) => m.bookingId)
+  );
   let balance = 0;
-  (movements || []).forEach((m) => {
+  all.forEach((m) => {
+    if (!isThisYear(m)) return;
     const amount = Number(m.amount) || 0;
-    if (m.type === 'redeem' || m.type === 'reversal') {
-      balance -= amount;
-    } else if (new Date(m.date) >= cutoff) {
-      balance += amount;
-    }
+    if (m.type === 'redeem') balance -= amount;
+    else if (m.type === 'reversal') {
+      if (!earnedBefore.has(m.bookingId)) balance -= amount;
+    } else balance += amount;
   });
   return Math.max(0, round2(balance));
 }
