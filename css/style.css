@@ -183,6 +183,8 @@ nav#main-nav {
   line-height: 1.9; margin-bottom: 36px; max-width: 480px;
 }
 .hero-actions { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+/* Solo sobre foto: en las páginas de fondo crema estos textos siguen oscuros */
+.hero .hero-eyebrow, .hero .hero-sub, .hero .btn-ghost { color: rgba(243,236,226,0.92); }
 
 /* Reserva rápida — tarjeta destacada dentro del hero (arriba del todo) */
 .hero-booking-card {
