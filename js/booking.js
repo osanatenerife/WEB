@@ -440,13 +440,13 @@
       html += `<div class="booking-summary-row" style="margin-top:6px;"><span>${t('discountLine')} (${state.discountCode})</span><span>-${state.discountAmount.toFixed(0)} €</span></div>`;
     }
     if (redeemAmount() > 0) {
-      html += `<div class="booking-summary-row" style="margin-top:6px;"><span>${t('loyaltyRedeemLine')}</span><span>-${redeemAmount().toFixed(0)} €</span></div>`;
+      html += `<div class="booking-summary-row" style="margin-top:6px;"><span>${t('loyaltyRedeemLine')}</span><span>-${redeemAmount().toFixed(2)} €</span></div>`;
     }
     const laterLines = cartLines().filter((l) => l.later);
     if (hasAppointment()) {
-      html += `<div class="booking-summary-meta">${t('totalDuration')}: ${totalDuration()} min · <strong>${totalPrice().toFixed(0)} €</strong>${state.wantsBono && !laterLines.some((l) => l.primary) ? ` · ${t('bonoSessionNote')(state.bono.sessions)}` : ''}</div>`;
+      html += `<div class="booking-summary-meta">${t('totalDuration')}: ${totalDuration()} min · <strong>${totalPrice().toFixed(2)} €</strong>${state.wantsBono && !laterLines.some((l) => l.primary) ? ` · ${t('bonoSessionNote')(state.bono.sessions)}` : ''}</div>`;
     } else {
-      html += `<div class="booking-summary-meta"><strong>${totalPrice().toFixed(0)} €</strong> · ${t('noAppointmentNote')}</div>`;
+      html += `<div class="booking-summary-meta"><strong>${totalPrice().toFixed(2)} €</strong> · ${t('noAppointmentNote')}</div>`;
     }
     if (laterLines.length && hasAppointment()) {
       html += `<div class="booking-summary-meta">${t('laterSummary')(laterLines.map((l) => l.svc.name).join(', '))}</div>`;
