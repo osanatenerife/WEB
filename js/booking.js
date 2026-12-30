@@ -589,7 +589,7 @@
       ${canRedeem ? `
         <label class="booking-loyalty-redeem-question">${t('loyaltyRedeemLabel')}</label>
         <div class="booking-loyalty-redeem-row">
-          <input type="number" min="${MIN_REDEEM}" step="1" inputmode="numeric" placeholder="€">
+          <input type="text" inputmode="decimal" placeholder="€">
           <button type="button" class="booking-loyalty-redeem-btn">${t('loyaltyRedeemBtn')}</button>
         </div>
         <p class="booking-loyalty-msg" style="display:none;"></p>
@@ -599,7 +599,7 @@
       const input = box.querySelector('.booking-loyalty-redeem-row input');
       const msg = box.querySelector('.booking-loyalty-msg:not(.booking-loyalty-december)');
       box.querySelector('.booking-loyalty-redeem-btn').addEventListener('click', () => {
-        const amount = Math.round(Number(input.value) || 0);
+        const amount = round2(Number(String(input.value).replace(',', '.')) || 0);
         msg.style.display = 'none';
         if (amount <= 0) {
           msg.textContent = t('loyaltyRedeemEnterAmount');
@@ -613,7 +613,7 @@
           msg.style.display = 'block';
           return;
         }
-        const max = Math.floor(Math.min(state.loyaltyBalance, rawPrice()));
+        const max = round2(Math.min(state.loyaltyBalance, rawPrice()));
         if (amount > max) {
           msg.textContent = t('loyaltyRedeemMax')(max);
           msg.className = 'booking-loyalty-msg error';
